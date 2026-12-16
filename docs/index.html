@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AirPointer — 多機雷射筆圈重點與螢幕觸控網站</title>
-  <meta name="description" content="免裝手機 App，相機掃 QR Code 即可多機同時雷射筆圈重點、鎖定視窗或全螢幕觸控電腦。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%232563eb'/><circle cx='16' cy='16' r='5' fill='%23ef4444'/></svg>" />
+  <title>AirPointer — 零安裝純網頁版多機雷射筆與螢幕協作</title>
+  <meta name="description" content="學校電腦免安裝、免下載任何執行檔，只用 Chrome 瀏覽器就能分享螢幕或 PDF 簡報，讓多支手機相機掃碼同步用雷射筆圈重點。" />
   <style>
     :root {
       --bg: #0d1117;
@@ -28,12 +29,12 @@
       line-height: 1.65;
     }
     .wrap {
-      max-width: 980px;
+      max-width: 960px;
       margin: 0 auto;
       padding: 36px 20px 64px;
       display: flex;
       flex-direction: column;
-      gap: 32px;
+      gap: 28px;
     }
     header {
       display: flex;
@@ -52,7 +53,7 @@
       margin: 0;
       color: var(--muted);
       font-size: 16px;
-      max-width: 720px;
+      max-width: 740px;
     }
     .cta-row {
       display: flex;
@@ -65,7 +66,7 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 12px 20px;
+      padding: 13px 22px;
       border-radius: 10px;
       font-size: 15px;
       font-weight: 700;
@@ -74,7 +75,6 @@
       background: var(--card);
       color: var(--fg);
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease;
     }
     .btn:hover { background: #1f2630; }
     .btn.primary {
@@ -97,11 +97,7 @@
       flex-direction: column;
       gap: 10px;
     }
-    .card h2 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 700;
-    }
+    .card h2 { margin: 0; font-size: 17px; font-weight: 700; }
     .card p { margin: 0; color: var(--muted); font-size: 14px; }
     .steps {
       display: grid;
@@ -117,33 +113,19 @@
       flex-direction: column;
       gap: 6px;
     }
-    .step-num {
-      font-size: 12px;
-      font-weight: 700;
-      color: #60a5fa;
-      letter-spacing: 0.04em;
-    }
+    .step-num { font-size: 12px; font-weight: 700; color: #60a5fa; letter-spacing: 0.04em; }
     .step strong { font-size: 15px; }
     .step span { font-size: 13px; color: var(--muted); }
     .note {
       background: var(--card);
       border: 1px solid var(--border);
-      border-left: 4px solid var(--warn);
+      border-left: 4px solid var(--ok);
       border-radius: 10px;
       padding: 14px 18px;
       font-size: 13px;
       color: var(--muted);
     }
     .note strong { color: var(--fg); }
-    code {
-      background: var(--surface);
-      padding: 2px 6px;
-      border-radius: 5px;
-      border: 1px solid var(--border);
-      font-family: ui-monospace, SFMono-Regular, monospace;
-      font-size: 13px;
-      color: var(--fg);
-    }
     footer {
       border-top: 1px solid var(--border);
       padding-top: 18px;
@@ -160,78 +142,62 @@
 <body>
   <div class="wrap">
     <header>
-      <h1>AirPointer — 多機雷射筆圈重點與螢幕觸控網站</h1>
+      <h1>AirPointer — 零安裝純網頁版（打開瀏覽器就能用）</h1>
       <p class="subtitle">
-        讓 6 位以上的夥伴直接用手機「相機」掃描 QR Code 打開網頁（免裝任何 App），
-        同時在電腦畫面上用雷射筆圈重點，並支援安全鎖定特定視窗或全螢幕觸控。
+        完全不用在學校電腦安裝任何軟體或下載執行檔。只要用 Chrome / Edge 打開「建立教室房間」，
+        6 位以上的夥伴用手機內建「相機」掃 QR Code，就能同步觀看畫面、用雷射筆圈重點、控制簡報翻頁。
       </p>
       <div class="cta-row">
-        <a href="./demo.html" class="btn primary">立即線上試玩互動展示版</a>
-        <a id="dl-exe" href="https://github.com/leoopp0724/airpointer-web/releases/latest/download/AirPointer.exe" class="btn">
-          下載 Windows 免安裝主機端 (AirPointer.exe)
-        </a>
-        <a href="https://github.com/leoopp0724/airpointer-web/releases" class="btn">
-          查看所有發行版本 (Releases)
-        </a>
+        <a href="./host.html" class="btn primary">🖥️ 我是電腦端：開啟教室協作房間</a>
+        <a href="./join.html" class="btn">📱 我是手機端：輸入房號加入</a>
+        <a href="./demo.html" class="btn">🎮 先玩離線互動模擬器</a>
       </div>
     </header>
 
+    <div class="note">
+      <strong>為什麼學校電腦一定能用？</strong>
+      這套系統 100% 在瀏覽器裡透過 WebRTC 點對點加密技術運作，<strong>零 `.exe` 下載、零隨身碟、零系統權限需求</strong>，就算電腦插學校網路線、手機走 4G/5G 也能直接掃碼互連。
+    </div>
+
     <section class="grid">
       <div class="card">
-        <h2>🔴 多支手機同時雷射筆＋圈重點</h2>
-        <p>電腦端開啟透明置頂、點擊穿透的顯示層。8 種高對比筆色加上名字標籤，多台手機同時畫圈標記完全不互搶滑鼠，也不擋住原本電腦點擊。</p>
+        <h2>📄 模式一：PDF 簡報 / 圖片投影協作</h2>
+        <p>把上課要用的 PDF 或圖片簡報直接拖進網頁並按全螢幕投影！6 支以上手機掃碼後，都能同時在投影幕上用 8 色雷射筆圈重點、畫標記（4 秒自動淡出或保留），還能授權手機翻頁與貼筆記。</p>
       </div>
       <div class="card">
-        <h2>🔒 鎖定特定視窗或全螢幕觸控</h2>
-        <p>主持人可切換「只開放操作某一份簡報／AI 視窗」或「整個電腦螢幕」，並隨時一鍵凍結所有手機觸控、單獨開關每位成員的操作權限。</p>
+        <h2>🖥️ 模式二：分享整個電腦螢幕 / AI 視窗</h2>
+        <p>按一下瀏覽器內建「分享螢幕」，即可把整台電腦桌面或特定程式視窗（例如 AI 跑圖/終端機）即時直播給所有手機觀看，並讓大家在畫面上用雷射筆圈選討論。</p>
       </div>
       <div class="card">
-        <h2>🌐 學校網路線＋4G/5G 手機照樣連</h2>
-        <p>主機端啟動時自動開啟免費 Cloudflare 加密外網通道並產生隨機 PIN 碼與 QR Code，電腦插學校網路線、手機走 4G/5G 相機一掃就連上。</p>
+        <h2>📷 手機相機一掃就連，免裝 App</h2>
+        <p>打開房間自動生成大型 QR Code 與選填 PIN 碼。每支手機用原生相機掃描即可加入，不限品牌（iPhone / Android 都支援）。</p>
       </div>
     </section>
 
     <section style="display:flex; flex-direction:column; gap:14px;">
-      <h2 style="margin:0; font-size:18px;">教室 / 會議室免隨身碟 4 步驟用法</h2>
+      <h2 style="margin:0; font-size:18px;">教室現場 3 步驟開始</h2>
       <div class="steps">
         <div class="step">
           <span class="step-num">STEP 1</span>
-          <strong>打開本網頁下載啟動器</strong>
-          <span>在要分享畫面的 Windows 電腦點擊上方「下載 AirPointer.exe」（單檔免安裝）。</span>
+          <strong>電腦開網頁建立房間</strong>
+          <span>在講桌電腦打開瀏覽器點擊上方「開啟教室協作房間」，頁面會自動產生專屬 QR Code。</span>
         </div>
         <div class="step">
           <span class="step-num">STEP 2</span>
-          <strong>點兩下直接執行</strong>
-          <span>程式會自動下載穿透元件、設定安全 PIN 碼並跳出電腦控制台網頁。</span>
+          <strong>放進簡報或分享螢幕</strong>
+          <span>拖入 PDF / 圖片簡報（可全螢幕投影並讓手機翻頁圈重點），或點「分享整個螢幕」直播桌面。</span>
         </div>
         <div class="step">
           <span class="step-num">STEP 3</span>
-          <strong>選好分享範圍</strong>
-          <span>在控制台選擇「鎖定特定視窗」或「整個螢幕畫面」，畫面左側會顯示 QR Code。</span>
-        </div>
-        <div class="step">
-          <span class="step-num">STEP 4</span>
-          <strong>手機開相機掃碼即用</strong>
-          <span>大家用手機內建「相機」對準掃碼，輸入 PIN 碼就能即時雷射圈選與互動。</span>
+          <strong>手機開相機掃碼加入</strong>
+          <span>夥伴用手機相機掃描螢幕上的 QR Code，選好名字與顏色就能開始多人雷射筆協作。</span>
         </div>
       </div>
-
-      <div class="note">
-        <strong>Windows 下載執行提醒：</strong>
-        首次從網路下載點開時，若 Windows 跳出「Windows 已保護您的電腦」藍框提示，請點 <strong>「其他資訊」→「仍要執行」</strong> 即可啟動（若看到 GitHub 正在編譯最新版本，請稍候 2～3 分鐘再點下載）。
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>macOS / Linux 使用方式</h2>
-      <p>
-        複製專案或下載原始碼後執行：<code>./start_mac_linux.sh</code>（或 <code>python3 launcher.py</code>），即可自動啟動伺服器、外網穿透與控制台。
-      </p>
     </section>
 
     <footer>
-      <span>AirPointer Open Source Project</span>
-      <span><a href="https://github.com/leoopp0724/airpointer-web">GitHub 原始碼倉庫</a></span>
+      <span>AirPointer Pure-Web Edition (WebRTC + PDF.js)</span>
+      <span><a href="https://github.com/leoopp0724/airpointer-web">GitHub 專案原始碼</a></span>
     </footer>
   </div>
 </body>

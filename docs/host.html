@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%232563eb'/><circle cx='16' cy='16' r='5' fill='%23ef4444'/></svg>" />
+  <title>AirPointer — 電腦端教室協作房間（免安裝純網頁版）</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --surface: #10151c;
+      --border: #2b323b;
+      --fg: #f0f6fc;
+      --muted: #9ca3af;
+      --primary: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+    }
+    .hidden { display: none !important; }
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .muted { margin: 0; font-size: 12px; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { background: #1f2630; }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.warn { background: var(--warn); border-color: var(--warn); color: #111; }
+    .seg {
+      display: inline-flex;
+      background: var(--surface);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg button.active { background: var(--primary); color: #fff; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .stage-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #080b0f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage-box:fullscreen {
+      border-radius: 0;
+      border: none;
+      background: #000000;
+    }
+    .stage-inner {
+      position: relative;
+      max-width: 100%;
+      max-height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #slide-canvas, #screen-video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    #overlay-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .fs-toolbar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 21, 28, 0.86);
+      border: 1px solid var(--border);
+      z-index: 30;
+    }
+    .notes-overlay {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      max-width: 260px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 25;
+      pointer-events: none;
+    }
+    .sticky-note {
+      background: rgba(24, 32, 40, 0.9);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .qr-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    #qr-container svg, #qr-modal-container svg {
+      background: #ffffff;
+      padding: 8px;
+      border-radius: 10px;
+      display: block;
+    }
+    .url-box {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      word-break: break-all;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 13px;
+    }
+    .user-list { display: flex; flex-direction: column; gap: 6px; }
+    .user-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 90;
+    }
+    .modal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 440px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="row">
+          <h1>AirPointer 教室協作主控台</h1>
+          <span id="conn-badge" class="btn" style="padding:3px 9px; font-size:12px;">⏳ 正在連線雲端信令...</span>
+          <a href="./index.html" class="btn" style="padding:4px 10px; font-size:12px;">← 首頁</a>
+        </div>
+        <p class="muted" style="margin-top:4px;">免安裝任何程式！可上傳 PDF／圖片簡報全螢幕投影並讓手機雷射圈重點，或直播整個電腦螢幕給手機看。</p>
+      </div>
+
+      <div class="row">
+        <div class="seg">
+          <button id="mode-slides" type="button" class="active">📄 簡報 / PDF 投影模式</button>
+          <button id="mode-screen" type="button">🖥️ 分享電腦螢幕 / 視窗</button>
+        </div>
+        <button id="btn-fullscreen" type="button" class="btn primary">⛶ 全螢幕投影</button>
+        <button id="btn-clear-ink" type="button" class="btn">🧹 清除筆跡</button>
+        <button id="btn-freeze" type="button" class="btn">僅保留雷射筆</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <!-- LEFT: STAGE + CONTROLS -->
+      <section class="card">
+        <!-- Toolbar depending on mode -->
+        <div id="slides-toolbar" class="row" style="justify-content:space-between;">
+          <div class="row">
+            <label class="btn primary" style="cursor:pointer;">
+              📂 上傳 PDF 或圖片簡報
+              <input id="file-input" type="file" accept=".pdf,image/*" multiple class="hidden" />
+            </label>
+            <button id="btn-prev-slide" type="button" class="btn">◀ 上一頁</button>
+            <span id="page-indicator" style="font-family:monospace; font-size:13px;">1 / 3</span>
+            <button id="btn-next-slide" type="button" class="btn">▶ 下一頁</button>
+          </div>
+          <span class="muted">支援直接拖曳 PDF/圖片進入畫面，或 Ctrl+V 貼上截圖</span>
+        </div>
+
+        <div id="screen-toolbar" class="row hidden" style="justify-content:space-between;">
+          <div class="row">
+            <button id="btn-start-share" type="button" class="btn primary">🖥️ 選擇要分享的整個螢幕或視窗</button>
+            <button id="btn-stop-share" type="button" class="btn hidden">停止分享</button>
+            <button id="btn-compat-snap" type="button" class="btn">🔄 相容截圖模式：關</button>
+          </div>
+          <span class="muted">手機端可即時觀看電腦螢幕與用雷射筆討論（受瀏覽器限制，此模式無法用手機點擊電腦桌面外部軟體）</span>
+        </div>
+
+        <!-- Stage Container (supports Fullscreen!) -->
+        <div id="stage-box" class="stage-box">
+          <div id="stage-inner" class="stage-inner">
+            <canvas id="slide-canvas" width="1280" height="720"></canvas>
+            <video id="screen-video" autoplay playsinline muted class="hidden"></video>
+            <canvas id="overlay-canvas" width="1280" height="720"></canvas>
+          </div>
+          <div id="screen-wait-hint" class="hidden" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;pointer-events:none;">
+            <strong style="font-size:16px;">準備分享電腦螢幕</strong>
+            <span class="muted" style="font-size:13px;">請點擊上方「🖥️ 選擇要分享的整個螢幕或視窗」按鈕</span>
+          </div>
+
+          <div id="notes-overlay" class="notes-overlay"></div>
+
+          <!-- Floating mini controls (very handy in Fullscreen) -->
+          <div class="fs-toolbar">
+            <button id="fs-prev" type="button" class="btn" style="padding:4px 10px; font-size:12px;">◀</button>
+            <span id="fs-page" style="font-size:12px; font-family:monospace;">1/3</span>
+            <button id="fs-next" type="button" class="btn" style="padding:4px 10px; font-size:12px;">▶</button>
+            <button id="fs-clear" type="button" class="btn" style="padding:4px 10px; font-size:12px;">🧹 清除</button>
+            <button id="fs-qr" type="button" class="btn" style="padding:4px 10px; font-size:12px;">QR 掃碼</button>
+            <button id="fs-exit" type="button" class="btn hidden" style="padding:4px 10px; font-size:12px;">退出全螢幕</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: QR CODE & PARTICIPANTS -->
+      <aside style="display:flex; flex-direction:column; gap:14px;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:14px;">📱 手機相機掃碼加入</strong>
+            <button id="btn-big-qr" type="button" class="btn" style="padding:4px 8px; font-size:12px;">放大 QR</button>
+          </div>
+
+          <div class="qr-panel">
+            <div id="qr-container"></div>
+            <p class="muted">請用手機內建<strong>「相機」</strong>直接掃描，免裝任何 App。</p>
+            <div id="join-url-box" class="url-box">建立房間中...</div>
+            <div class="row" style="width:100%; justify-content:center;">
+              <button id="btn-copy-url" type="button" class="btn primary" style="font-size:12px;">複製網址</button>
+              <button id="btn-new-room" type="button" class="btn" style="font-size:12px;">換新房號</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <input id="input-pin" type="text" maxlength="8" placeholder="選填 PIN 碼（例：1234）" />
+            <button id="btn-apply-pin" type="button" class="btn" style="font-size:12px;">套用 PIN</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:14px;">已連線手機 (<span id="user-count">0</span>)</strong>
+            <span class="muted">可開關每支手機權限</span>
+          </div>
+          <div id="user-list" class="user-list">
+            <p class="muted">等待手機掃碼加入...</p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Big QR Modal for Back-Row Scanning -->
+  <div id="qr-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2 style="margin:0; font-size:18px;">請用手機「相機」掃描加入</h2>
+      <div id="qr-modal-container"></div>
+      <div id="qr-modal-pin" style="font-size:14px; font-weight:700; color:#60a5fa;"></div>
+      <div id="qr-modal-url" class="url-box"></div>
+      <button id="btn-close-qr" type="button" class="btn primary">關閉</button>
+    </div>
+  </div>
+
+  <script src="./vendor/peerjs.min.js"></script>
+  <script src="./vendor/qrcode.js"></script>
+  <script type="module">
+    import * as pdfjsLib from './vendor/pdf.min.mjs';
+    pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
+    window.__pdfjsLib = pdfjsLib;
+  </script>
+  <script>
+    (() => {
+      const connBadge = document.getElementById('conn-badge');
+      const modeSlidesBtn = document.getElementById('mode-slides');
+      const modeScreenBtn = document.getElementById('mode-screen');
+      const slidesToolbar = document.getElementById('slides-toolbar');
+      const screenToolbar = document.getElementById('screen-toolbar');
+
+      const stageBox = document.getElementById('stage-box');
+      const stageInner = document.getElementById('stage-inner');
+      const slideCanvas = document.getElementById('slide-canvas');
+      const slideCtx = slideCanvas.getContext('2d');
+      const screenVideo = document.getElementById('screen-video');
+      const overlayCanvas = document.getElementById('overlay-canvas');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const notesOverlay = document.getElementById('notes-overlay');
+
+      const pageIndicator = document.getElementById('page-indicator');
+      const fsPage = document.getElementById('fs-page');
+      const fsExit = document.getElementById('fs-exit');
+
+      const qrContainer = document.getElementById('qr-container');
+      const qrModal = document.getElementById('qr-modal');
+      const qrModalContainer = document.getElementById('qr-modal-container');
+      const qrModalPin = document.getElementById('qr-modal-pin');
+      const qrModalUrl = document.getElementById('qr-modal-url');
+      const joinUrlBox = document.getElementById('join-url-box');
+      const inputPin = document.getElementById('input-pin');
+      const userCountEl = document.getElementById('user-count');
+      const userListEl = document.getElementById('user-list');
+
+      // ---- Room State ----
+      let peer = null;
+      let roomId = '';
+      let roomPin = '';
+      let contentMode = 'slides'; // 'slides' | 'screen'
+      let freezeControl = false;
+      let compatSnapshots = false;
+      let compatTimer = null;
+
+      let displayStream = null;
+      let slideType = 'builtin'; // 'builtin' | 'pdf' | 'images'
+      let pdfDoc = null;
+      let imageSlides = [];
+      let currentPage = 1;
+      let totalPages = 3;
+      let currentSlideDataUrl = '';
+      let stickyNotes = [];
+
+      const conns = new Map(); // peerId -> { conn, user, call }
+      const lasers = new Map(); // peerId -> { userId, name, color, nx, ny, active, trail, t }
+      let strokes = []; // { id, userId, color, width, points: [{nx, ny}], persist, t }
+      let ripples = []; // { nx, ny, color, t }
+
+      // ---- Resize Sync ----
+      function syncOverlaySize() {
+        const w = contentMode === 'slides' ? slideCanvas.width : (screenVideo.videoWidth || 1280);
+        const h = contentMode === 'slides' ? slideCanvas.height : (screenVideo.videoHeight || 720);
+        const boxR = stageBox.getBoundingClientRect();
+        if (boxR.width <= 0 || boxR.height <= 0 || w <= 0 || h <= 0) return;
+        const scale = Math.min(boxR.width / w, boxR.height / h);
+        const dw = Math.floor(w * scale);
+        const dh = Math.floor(h * scale);
+        stageInner.style.width = `${dw}px`;
+        stageInner.style.height = `${dh}px`;
+        if (overlayCanvas.width !== dw || overlayCanvas.height !== dh) {
+          overlayCanvas.width = Math.max(1, dw);
+          overlayCanvas.height = Math.max(1, dh);
+        }
+      }
+      new ResizeObserver(() => requestAnimationFrame(syncOverlaySize)).observe(stageBox);
+
+      // ---- Built-in Sample Presentation (Ready immediately without uploading) ----
+      function renderBuiltinSlide(page) {
+        const W = 1280, H = 720;
+        slideCanvas.width = W;
+        slideCanvas.height = H;
+        slideCtx.fillStyle = '#0f172a';
+        slideCtx.fillRect(0, 0, W, H);
+
+        slideCtx.strokeStyle = '#334155';
+        slideCtx.lineWidth = 2;
+        slideCtx.strokeRect(36, 36, W - 72, H - 72);
+
+        slideCtx.fillStyle = '#60a5fa';
+        slideCtx.font = 'bold 22px sans-serif';
+        slideCtx.fillText(`AirPointer 互動簡報範例（第 ${page} / 3 頁）`, 76, 95);
+
+        slideCtx.fillStyle = '#f8fafc';
+        if (page === 1) {
+          slideCtx.font = 'bold 42px sans-serif';
+          slideCtx.fillText('零安裝！學校電腦打開瀏覽器就能用', 76, 175);
+          slideCtx.fillStyle = '#cbd5e1';
+          slideCtx.font = '26px sans-serif';
+          const lines = [
+            '1. 手機直接用內建「相機」掃描右側 QR Code 加入房間',
+            '2. 6 位以上同學可同時用「雷射筆」或「圈重點」標記畫面',
+            '3. 可按左上角「上傳 PDF 或圖片簡報」換成你自己的檔案',
+            '4. 若要看桌面其他軟體或 AI 進度，切到「分享電腦螢幕」即可'
+          ];
+          lines.forEach((l, i) => slideCtx.fillText(l, 76, 260 + i * 68));
+        } else if (page === 2) {
+          slideCtx.font = 'bold 40px sans-serif';
+          slideCtx.fillText('試試看用手機「圈重點」框出下方數據', 76, 170);
+          const cards = [
+            { label: '安裝門檻', val: '0 下載', col: '#10b981' },
+            { label: '同時支援人數', val: '6+ 支手機', col: '#3b82f6' },
+            { label: '跨網支援', val: '校園網 ↔ 4G/5G', col: '#f59e0b' }
+          ];
+          cards.forEach((c, idx) => {
+            const x = 76 + idx * 380, y = 240;
+            slideCtx.fillStyle = '#1e293b';
+            slideCtx.fillRect(x, y, 340, 220);
+            slideCtx.strokeStyle = '#475569';
+            slideCtx.strokeRect(x, y, 340, 220);
+            slideCtx.fillStyle = '#94a3b8';
+            slideCtx.font = '24px sans-serif';
+            slideCtx.fillText(c.label, x + 28, y + 65);
+            slideCtx.fillStyle = c.col;
+            slideCtx.font = 'bold 34px sans-serif';
+            slideCtx.fillText(c.val, x + 28, y + 148);
+          });
+        } else {
+          slideCtx.font = 'bold 40px sans-serif';
+          slideCtx.fillText('手機遠端翻頁 & 即時便利貼測試頁', 76, 175);
+          slideCtx.fillStyle = '#cbd5e1';
+          slideCtx.font = '26px sans-serif';
+          slideCtx.fillText('試著用手機切換到「👆 操作簡報」模式：', 76, 260);
+          slideCtx.fillText('• 點「上一頁 / 下一頁」直接幫投影幕翻頁', 96, 330);
+          slideCtx.fillText('• 輸入文字送出，右上角就會即時貼出大家的便利貼', 96, 395);
+          slideCtx.fillText('• 按右上角「⛶ 全螢幕投影」就能當成正式教室投影畫面', 96, 460);
+        }
+        finalizeSlideBroadcast();
+      }
+
+      async function renderCurrentSlide() {
+        if (slideType === 'builtin') {
+          renderBuiltinSlide(currentPage);
+        } else if (slideType === 'pdf' && pdfDoc) {
+          const page = await pdfDoc.getPage(currentPage);
+          const baseVp = page.getViewport({ scale: 1 });
+          const targetScale = Math.min(1600 / baseVp.width, 1000 / baseVp.height);
+          const vp = page.getViewport({ scale: Math.max(1.2, targetScale) });
+          slideCanvas.width = Math.round(vp.width);
+          slideCanvas.height = Math.round(vp.height);
+          await page.render({ canvasContext: slideCtx, viewport: vp }).promise;
+          finalizeSlideBroadcast();
+        } else if (slideType === 'images' && imageSlides.length > 0) {
+          const img = imageSlides[currentPage - 1];
+          const maxW = 1440;
+          const s = img.width > maxW ? maxW / img.width : 1;
+          slideCanvas.width = Math.round(img.width * s);
+          slideCanvas.height = Math.round(img.height * s);
+          slideCtx.clearRect(0, 0, slideCanvas.width, slideCanvas.height);
+          slideCtx.drawImage(img, 0, 0, slideCanvas.width, slideCanvas.height);
+          finalizeSlideBroadcast();
+        }
+      }
+
+      function finalizeSlideBroadcast() {
+        pageIndicator.textContent = `${currentPage} / ${totalPages}`;
+        fsPage.textContent = `${currentPage}/${totalPages}`;
+        syncOverlaySize();
+        currentSlideDataUrl = slideCanvas.toDataURL('image/jpeg', 0.84);
+        broadcastData({
+          type: 'slide_frame',
+          page: currentPage,
+          total: totalPages,
+          image: currentSlideDataUrl
+        });
+      }
+
+      // ---- Upload PDF / Images & Paste Screenshots ----
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        const pdfFile = files.find(f => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf');
+        if (pdfFile && window.__pdfjsLib) {
+          const buf = await pdfFile.arrayBuffer();
+          pdfDoc = await window.__pdfjsLib.getDocument({ data: buf }).promise;
+          slideType = 'pdf';
+          totalPages = pdfDoc.numPages;
+          currentPage = 1;
+          setMode('slides');
+          await renderCurrentSlide();
+          return;
+        }
+
+        const imgs = files.filter(f => f.type.startsWith('image/'));
+        if (imgs.length > 0) {
+          imageSlides = [];
+          for (const f of imgs) {
+            const url = URL.createObjectURL(f);
+            const img = await new Promise((res, rej) => {
+              const im = new Image();
+              im.onload = () => res(im);
+              im.onerror = rej;
+              im.src = url;
+            });
+            imageSlides.push(img);
+          }
+          slideType = 'images';
+          totalPages = imageSlides.length;
+          currentPage = 1;
+          setMode('slides');
+          await renderCurrentSlide();
+        }
+      }
+
+      document.getElementById('file-input').addEventListener('change', (e) => handleFiles(e.target.files));
+      stageBox.addEventListener('dragover', (e) => e.preventDefault());
+      stageBox.addEventListener('drop', (e) => {
+        e.preventDefault();
+        handleFiles(e.dataTransfer.files);
+      });
+      window.addEventListener('paste', (e) => {
+        const items = Array.from(e.clipboardData?.items || []);
+        const files = items.filter(it => it.type.startsWith('image/')).map(it => it.getAsFile()).filter(Boolean);
+        if (files.length > 0) handleFiles(files);
+      });
+
+      // ---- Screen Sharing (`getDisplayMedia`) ----
+      async function startScreenShare() {
+        try {
+          if (displayStream) {
+            displayStream.getTracks().forEach(t => t.stop());
+          }
+          displayStream = await navigator.mediaDevices.getDisplayMedia({
+            video: { frameRate: { ideal: 20, max: 30 } },
+            audio: false
+          });
+          screenVideo.srcObject = displayStream;
+          screenVideo.onloadedmetadata = () => syncOverlaySize();
+          document.getElementById('btn-stop-share').classList.remove('hidden');
+          document.getElementById('screen-wait-hint').classList.add('hidden');
+
+          // Call every connected phone
+          for (const [pid, entry] of conns.entries()) {
+            if (entry.call) try { entry.call.close(); } catch (_) {}
+            entry.call = peer.call(pid, displayStream);
+          }
+
+          displayStream.getVideoTracks()[0].addEventListener('ended', stopScreenShare);
+          startCompatSnapLoop();
+        } catch (_) {
+          // User cancelled picker
+        }
+      }
+
+      function stopScreenShare() {
+        if (displayStream) {
+          displayStream.getTracks().forEach(t => t.stop());
+          displayStream = null;
+        }
+        screenVideo.srcObject = null;
+        document.getElementById('btn-stop-share').classList.add('hidden');
+        document.getElementById('screen-wait-hint').classList.toggle('hidden', contentMode !== 'screen');
+        for (const entry of conns.values()) {
+          if (entry.call) try { entry.call.close(); } catch (_) {}
+          entry.call = null;
+        }
+      }
+
+      function startCompatSnapLoop() {
+        clearInterval(compatTimer);
+        if (!compatSnapshots) return;
+        const tempC = document.createElement('canvas');
+        const tempCtx = tempC.getContext('2d');
+        compatTimer = setInterval(() => {
+          if (contentMode !== 'screen' || !displayStream || screenVideo.videoWidth <= 0) return;
+          const maxW = 1024;
+          const scale = Math.min(1, maxW / screenVideo.videoWidth);
+          tempC.width = Math.round(screenVideo.videoWidth * scale);
+          tempC.height = Math.round(screenVideo.videoHeight * scale);
+          tempCtx.drawImage(screenVideo, 0, 0, tempC.width, tempC.height);
+          broadcastData({ type: 'screen_snap', image: tempC.toDataURL('image/jpeg', 0.6) });
+        }, 500);
+      }
+
+      function setMode(next) {
+        contentMode = next;
+        modeSlidesBtn.classList.toggle('active', next === 'slides');
+        modeScreenBtn.classList.toggle('active', next === 'screen');
+        slidesToolbar.classList.toggle('hidden', next !== 'slides');
+        screenToolbar.classList.toggle('hidden', next !== 'screen');
+        slideCanvas.classList.toggle('hidden', next !== 'slides');
+        screenVideo.classList.toggle('hidden', next !== 'screen');
+        document.getElementById('screen-wait-hint').classList.toggle('hidden', next !== 'screen' || !!displayStream);
+        syncOverlaySize();
+        broadcastData({ type: 'room_state', state: getPublicState() });
+        if (next === 'slides') {
+          renderCurrentSlide();
+        }
+      }
+
+      // ---- QR Code & URL Generation ----
+      function getJoinUrl() {
+        const base = location.href.substring(0, location.href.lastIndexOf('/') + 1) + 'join.html';
+        const q = new URLSearchParams({ room: roomId });
+        if (roomPin) q.set('pin', roomPin);
+        return `${base}?${q.toString()}`;
+      }
+
+      function renderQR() {
+        if (!roomId) return;
+        const url = getJoinUrl();
+        joinUrlBox.textContent = url;
+        qrModalUrl.textContent = url;
+        qrModalPin.textContent = roomPin ? `安全 PIN 碼：${roomPin}` : '未設定 PIN 碼';
+
+        const qr = qrcode(0, 'M');
+        qr.addData(url);
+        qr.make();
+        qrContainer.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2 });
+        qrModalContainer.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 3 });
+      }
+
+      // ---- PeerJS Signaling & DataChannel Hub ----
+      function genCode(len) {
+        const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+        let out = '';
+        for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      function getPublicState() {
+        return {
+          mode: contentMode,
+          freezeControl,
+          page: currentPage,
+          total: totalPages,
+          users: Array.from(conns.values()).map(c => c.user)
+        };
+      }
+
+      function broadcastData(msg, excludePid) {
+        for (const [pid, entry] of conns.entries()) {
+          if (pid === excludePid) continue;
+          if (entry.conn && entry.conn.open) {
+            try { entry.conn.send(msg); } catch (_) {}
+          }
+        }
+      }
+
+      function initPeer() {
+        if (peer) try { peer.destroy(); } catch (_) {}
+        for (const c of conns.values()) { try { c.conn.close(); } catch (_) {} }
+        conns.clear();
+        renderUsers();
+
+        roomId = 'ap-' + genCode(6);
+        connBadge.textContent = '⏳ 正在連線信令...';
+        connBadge.style.color = 'var(--fg)';
+
+        peer = new Peer(roomId, {
+          host: '0.peerjs.com',
+          port: 443,
+          secure: true,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun.cloudflare.com:3478' }
+            ]
+          }
+        });
+
+        peer.on('open', (id) => {
+          roomId = id;
+          connBadge.textContent = `● 房間就緒 (${id})`;
+          connBadge.style.color = 'var(--ok)';
+          renderQR();
+        });
+
+        peer.on('error', (err) => {
+          connBadge.textContent = `⚠️ 連線異常 (${err.type})`;
+          connBadge.style.color = 'var(--warn)';
+        });
+
+        peer.on('disconnected', () => {
+          connBadge.textContent = '⚠️ 已斷線，重連中...';
+          try { peer.reconnect(); } catch (_) {}
+        });
+
+        peer.on('connection', (conn) => {
+          conn.on('data', (msg) => handlePeerMessage(conn, msg));
+          conn.on('close', () => {
+            conns.delete(conn.peer);
+            lasers.delete(conn.peer);
+            renderUsers();
+            broadcastData({ type: 'room_state', state: getPublicState() });
+          });
+        });
+      }
+
+      function handlePeerMessage(conn, msg) {
+        if (!msg || typeof msg !== 'object') return;
+        const pid = conn.peer;
+
+        if (msg.type === 'hello') {
+          if (roomPin && String(msg.pin || '').trim() !== roomPin) {
+            conn.send({ type: 'auth_error', message: 'PIN 碼錯誤，請重新輸入' });
+            return;
+          }
+          const user = {
+            id: pid,
+            name: String(msg.name || '手機訪客').slice(0, 16),
+            color: String(msg.color || '#ef4444'),
+            canLaser: true,
+            canControl: true
+          };
+          const entry = { conn, user, call: null };
+          conns.set(pid, entry);
+
+          conn.send({
+            type: 'init',
+            user,
+            state: getPublicState(),
+            slideImage: contentMode === 'slides' ? currentSlideDataUrl : '',
+            strokes
+          });
+
+          if (contentMode === 'screen' && displayStream) {
+            entry.call = peer.call(pid, displayStream);
+          }
+
+          renderUsers();
+          broadcastData({ type: 'room_state', state: getPublicState() }, pid);
+          return;
+        }
+
+        const entry = conns.get(pid);
+        if (!entry) return;
+        const user = entry.user;
+
+        if (msg.type === 'laser') {
+          if (!user.canLaser) return;
+          const now = performance.now();
+          const prev = lasers.get(pid) || { trail: [] };
+          const trail = prev.trail || [];
+          trail.push({ nx: msg.nx, ny: msg.ny, t: now });
+          if (trail.length > 14) trail.shift();
+          lasers.set(pid, { userId: pid, name: user.name, color: user.color, nx: msg.nx, ny: msg.ny, active: !!msg.active, trail, t: now });
+          broadcastData({ type: 'laser_update', userId: pid, name: user.name, color: user.color, nx: msg.nx, ny: msg.ny, active: !!msg.active }, pid);
+        } else if (msg.type === 'stroke_start') {
+          if (!user.canLaser) return;
+          const stroke = {
+            id: msg.id,
+            userId: pid,
+            color: msg.color || user.color,
+            width: msg.width || 4,
+            points: [{ nx: msg.nx, ny: msg.ny }],
+            persist: !!msg.persist,
+            t: performance.now()
+          };
+          strokes.push(stroke);
+          if (strokes.length > 180) strokes = strokes.slice(-180);
+          broadcastData({ type: 'stroke_start', stroke: { ...stroke, t: undefined } }, pid);
+        } else if (msg.type === 'stroke_point') {
+          if (!user.canLaser) return;
+          const s = strokes.find(x => x.id === msg.id && x.userId === pid);
+          if (s) {
+            s.points.push({ nx: msg.nx, ny: msg.ny });
+            s.t = performance.now();
+          }
+          broadcastData({ type: 'stroke_point', id: msg.id, nx: msg.nx, ny: msg.ny }, pid);
+        } else if (msg.type === 'stroke_undo') {
+          for (let i = strokes.length - 1; i >= 0; i--) {
+            if (strokes[i].userId === pid) { strokes.splice(i, 1); break; }
+          }
+          broadcastData({ type: 'strokes_sync', strokes });
+        } else if (msg.type === 'stroke_clear_mine') {
+          strokes = strokes.filter(s => s.userId !== pid);
+          broadcastData({ type: 'strokes_sync', strokes });
+        } else if (msg.type === 'control') {
+          if (freezeControl || !user.canControl) {
+            conn.send({ type: 'notice', message: '主持人已限制你的簡報操作權限（僅保留雷射筆）' });
+            return;
+          }
+          if (contentMode === 'slides') {
+            if (msg.action === 'prev') changePage(-1);
+            else if (msg.action === 'next') changePage(1);
+            else if (msg.action === 'tap') {
+              ripples.push({ nx: msg.nx, ny: msg.ny, color: user.color, t: performance.now() });
+              broadcastData({ type: 'ripple', nx: msg.nx, ny: msg.ny, color: user.color });
+            } else if (msg.action === 'note' && msg.text) {
+              stickyNotes.push({ name: user.name, color: user.color, text: String(msg.text).slice(0, 80) });
+              if (stickyNotes.length > 4) stickyNotes.shift();
+              renderStickyNotes();
+            }
+          }
+        }
+      }
+
+      function renderStickyNotes() {
+        notesOverlay.innerHTML = stickyNotes.map(n => `
+          <div class="sticky-note" style="border-left-color:${n.color};">
+            <strong style="color:${n.color};">${escapeHtml(n.name)}：</strong>${escapeHtml(n.text)}
+          </div>
+        `).join('');
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      function renderUsers() {
+        const list = Array.from(conns.values()).map(c => c.user);
+        userCountEl.textContent = list.length;
+        if (list.length === 0) {
+          userListEl.innerHTML = '<p class="muted">等待手機掃碼加入...</p>';
+          return;
+        }
+        userListEl.innerHTML = list.map(u => `
+          <div class="user-item">
+            <div class="row" style="min-width:0;">
+              <span class="dot" style="background:${u.color};"></span>
+              <span style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(u.name)}</span>
+            </div>
+            <div class="row">
+              <button data-u="${u.id}" data-act="laser" type="button" class="btn ${u.canLaser ? 'primary' : ''}" style="padding:3px 7px; font-size:12px;">雷射</button>
+              <button data-u="${u.id}" data-act="ctrl" type="button" class="btn ${u.canControl ? 'primary' : ''}" style="padding:3px 7px; font-size:12px;">翻頁</button>
+              <button data-u="${u.id}" data-act="kick" type="button" class="btn" style="padding:3px 7px; font-size:12px;">移除</button>
+            </div>
+          </div>
+        `).join('');
+
+        userListEl.querySelectorAll('button[data-u]').forEach(b => b.addEventListener('click', () => {
+          const pid = b.getAttribute('data-u');
+          const act = b.getAttribute('data-act');
+          const entry = conns.get(pid);
+          if (!entry) return;
+          if (act === 'laser') {
+            entry.user.canLaser = !entry.user.canLaser;
+            if (!entry.user.canLaser) lasers.delete(pid);
+          } else if (act === 'ctrl') {
+            entry.user.canControl = !entry.user.canControl;
+          } else if (act === 'kick') {
+            try { entry.conn.send({ type: 'kicked' }); entry.conn.close(); } catch (_) {}
+            if (entry.call) try { entry.call.close(); } catch (_) {}
+            conns.delete(pid);
+            lasers.delete(pid);
+          }
+          renderUsers();
+          broadcastData({ type: 'room_state', state: getPublicState() });
+        }));
+      }
+
+      async function changePage(delta) {
+        const next = Math.max(1, Math.min(totalPages, currentPage + delta));
+        if (next === currentPage) return;
+        currentPage = next;
+        await renderCurrentSlide();
+      }
+
+      // ---- Host Overlay Render Loop ----
+      function drawOverlay(now) {
+        const w = overlayCanvas.width;
+        const h = overlayCanvas.height;
+        overlayCtx.clearRect(0, 0, w, h);
+
+        // Strokes
+        strokes = strokes.filter(s => {
+          let alpha = 1;
+          if (!s.persist) {
+            const age = now - (s.t || now);
+            if (age > 4500) return false;
+            if (age > 3500) alpha = 1 - (age - 3500) / 1000;
+          }
+          if (!s.points || s.points.length < 2) return true;
+          overlayCtx.save();
+          overlayCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          overlayCtx.strokeStyle = s.color;
+          overlayCtx.lineWidth = (s.width || 4) * Math.max(0.8, w / 900);
+          overlayCtx.lineCap = 'round';
+          overlayCtx.lineJoin = 'round';
+          overlayCtx.beginPath();
+          overlayCtx.moveTo(s.points[0].nx * w, s.points[0].ny * h);
+          for (let i = 1; i < s.points.length; i++) {
+            overlayCtx.lineTo(s.points[i].nx * w, s.points[i].ny * h);
+          }
+          overlayCtx.stroke();
+          overlayCtx.restore();
+          return true;
+        });
+
+        // Ripples
+        ripples = ripples.filter(r => {
+          const age = now - r.t;
+          if (age > 600) return false;
+          const p = age / 600;
+          overlayCtx.save();
+          overlayCtx.globalAlpha = 1 - p;
+          overlayCtx.strokeStyle = r.color;
+          overlayCtx.lineWidth = 3;
+          overlayCtx.beginPath();
+          overlayCtx.arc(r.nx * w, r.ny * h, 10 + p * 28, 0, Math.PI * 2);
+          overlayCtx.stroke();
+          overlayCtx.restore();
+          return true;
+        });
+
+        // Lasers
+        for (const l of lasers.values()) {
+          const idle = now - l.t;
+          if (!l.active && idle > 1800) continue;
+          const scale = Math.max(0.85, w / 900);
+          const lx = l.nx * w, ly = l.ny * h;
+          overlayCtx.save();
+          l.trail = (l.trail || []).filter(p => now - p.t < 320);
+          for (let i = 1; i < l.trail.length; i++) {
+            overlayCtx.strokeStyle = l.color;
+            overlayCtx.globalAlpha = (i / l.trail.length) * 0.6;
+            overlayCtx.lineWidth = (2 + (i / l.trail.length) * 4) * scale;
+            overlayCtx.lineCap = 'round';
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(l.trail[i - 1].nx * w, l.trail[i - 1].ny * h);
+            overlayCtx.lineTo(l.trail[i].nx * w, l.trail[i].ny * h);
+            overlayCtx.stroke();
+          }
+          overlayCtx.globalAlpha = 1;
+          overlayCtx.fillStyle = l.color;
+          overlayCtx.beginPath();
+          overlayCtx.arc(lx, ly, (l.active ? 8 : 6.5) * scale, 0, Math.PI * 2);
+          overlayCtx.fill();
+          overlayCtx.fillStyle = '#ffffff';
+          overlayCtx.beginPath();
+          overlayCtx.arc(lx, ly, 2.5 * scale, 0, Math.PI * 2);
+          overlayCtx.fill();
+
+          overlayCtx.font = `700 ${Math.round(13 * scale)}px sans-serif`;
+          const tw = overlayCtx.measureText(l.name).width + 12;
+          const px = Math.min(w - tw - 6, Math.max(6, lx + 12 * scale));
+          const py = Math.max(6, ly - 12 * scale);
+          overlayCtx.fillStyle = l.color;
+          overlayCtx.fillRect(px, py, tw, 22 * scale);
+          overlayCtx.fillStyle = '#ffffff';
+          overlayCtx.textBaseline = 'middle';
+          overlayCtx.fillText(l.name, px + 6, py + 11 * scale);
+          overlayCtx.restore();
+        }
+        requestAnimationFrame(drawOverlay);
+      }
+      requestAnimationFrame(drawOverlay);
+
+      // ---- UI Bindings ----
+      modeSlidesBtn.addEventListener('click', () => setMode('slides'));
+      modeScreenBtn.addEventListener('click', () => setMode('screen'));
+      document.getElementById('btn-start-share').addEventListener('click', startScreenShare);
+      document.getElementById('btn-stop-share').addEventListener('click', stopScreenShare);
+      document.getElementById('btn-compat-snap').addEventListener('click', (e) => {
+        compatSnapshots = !compatSnapshots;
+        e.target.textContent = compatSnapshots ? '🔄 相容截圖模式：開' : '🔄 相容截圖模式：關';
+        if (compatSnapshots) startCompatSnapLoop();
+        else clearInterval(compatTimer);
+      });
+
+      document.getElementById('btn-prev-slide').addEventListener('click', () => changePage(-1));
+      document.getElementById('btn-next-slide').addEventListener('click', () => changePage(1));
+      document.getElementById('fs-prev').addEventListener('click', () => changePage(-1));
+      document.getElementById('fs-next').addEventListener('click', () => changePage(1));
+
+      function clearAllInk() {
+        strokes = [];
+        stickyNotes = [];
+        renderStickyNotes();
+        broadcastData({ type: 'strokes_sync', strokes: [] });
+      }
+      document.getElementById('btn-clear-ink').addEventListener('click', clearAllInk);
+      document.getElementById('fs-clear').addEventListener('click', clearAllInk);
+
+      document.getElementById('btn-freeze').addEventListener('click', (e) => {
+        freezeControl = !freezeControl;
+        e.target.classList.toggle('warn', freezeControl);
+        e.target.textContent = freezeControl ? '🔓 恢復手機操作' : '僅保留雷射筆';
+        broadcastData({ type: 'room_state', state: getPublicState() });
+      });
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) stageBox.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+      fsExit.addEventListener('click', () => document.exitFullscreen?.());
+      document.addEventListener('fullscreenchange', () => {
+        fsExit.classList.toggle('hidden', !document.fullscreenElement);
+        setTimeout(syncOverlaySize, 80);
+      });
+
+      document.getElementById('btn-copy-url').addEventListener('click', async (e) => {
+        await navigator.clipboard.writeText(getJoinUrl());
+        e.target.textContent = '已複製！';
+        setTimeout(() => { e.target.textContent = '複製網址'; }, 1500);
+      });
+      document.getElementById('btn-new-room').addEventListener('click', initPeer);
+      document.getElementById('btn-apply-pin').addEventListener('click', () => {
+        roomPin = inputPin.value.trim();
+        renderQR();
+      });
+
+      document.getElementById('btn-big-qr').addEventListener('click', () => qrModal.classList.remove('hidden'));
+      document.getElementById('fs-qr').addEventListener('click', () => qrModal.classList.remove('hidden'));
+      document.getElementById('btn-close-qr').addEventListener('click', () => qrModal.classList.add('hidden'));
+      qrModal.addEventListener('click', (e) => { if (e.target === qrModal) qrModal.classList.add('hidden'); });
+
+      // Init
+      renderBuiltinSlide(1);
+      initPeer();
+    })();
+  </script>
+</body>
+</html>

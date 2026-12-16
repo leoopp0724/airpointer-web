@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%232563eb'/><circle cx='16' cy='16' r='5' fill='%23ef4444'/></svg>" />
+  <title>AirPointer — 手機端雷射筆與簡報控制</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --surface: #10151c;
+      --border: #2b323b;
+      --fg: #f0f6fc;
+      --muted: #9ca3af;
+      --primary: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+      overscroll-behavior: none;
+    }
+    .hidden { display: none !important; }
+    .join-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .join-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .join-card h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .muted { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+    label.fl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 14px;
+      outline: none;
+    }
+    .swatches { display: flex; gap: 9px; flex-wrap: wrap; }
+    .swatch {
+      width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; cursor: pointer;
+    }
+    .swatch.active { border-color: #ffffff; transform: scale(1.1); }
+    .btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .err-box {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    /* App Controller View */
+    .shell {
+      height: 100dvh;
+      max-width: 960px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stage-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      background: #070a0e;
+      position: relative;
+    }
+    .pad-box {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pad-box canvas, .pad-box video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: contain;
+    }
+    #overlay-canvas { pointer-events: none; z-index: 10; }
+    .toast {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 32, 40, 0.94);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 25;
+    }
+    .dock {
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--primary); color: #ffffff; }
+    .subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- JOIN FORM -->
+  <div id="join-view" class="join-wrap">
+    <form id="join-form" class="join-card">
+      <div>
+        <h1>加入 AirPointer 教室協作</h1>
+        <p class="muted" style="margin-top:4px;">免裝 App，連線後就能用手機當雷射筆圈重點與控制簡報。</p>
+      </div>
+
+      <div>
+        <label class="fl" for="input-room">房間代碼（掃碼自動帶入）</label>
+        <input id="input-room" type="text" placeholder="例如：ap-xxxxxx" required />
+      </div>
+
+      <div>
+        <label class="fl" for="input-name">你的名字（會顯示在雷射筆旁）</label>
+        <input id="input-name" type="text" maxlength="16" placeholder="例如：小明" required />
+      </div>
+
+      <div>
+        <label class="fl">選擇你的雷射筆顏色</label>
+        <div id="swatches" class="swatches"></div>
+      </div>
+
+      <div id="pin-row">
+        <label class="fl" for="input-pin">房間 PIN 碼（若房間有設定請填入）</label>
+        <input id="input-pin" type="password" inputmode="numeric" placeholder="選填 PIN 碼" />
+      </div>
+
+      <div id="join-err" class="err-box hidden"></div>
+      <button id="btn-join" type="submit" class="btn primary" style="padding:11px; font-size:14px;">連線加入協作畫面</button>
+    </form>
+  </div>
+
+  <!-- CONTROLLER VIEW -->
+  <div id="app-view" class="shell hidden">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span id="conn-dot" class="dot" style="background:var(--ok);"></span>
+        <span id="user-badge" class="badge" style="color:var(--fg);font-weight:600;">手機</span>
+        <span id="mode-badge" class="badge">簡報模式</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="btn-reconnect" type="button" class="btn">重連</button>
+        <button id="btn-back" type="button" class="btn">換房</button>
+      </div>
+    </header>
+
+    <div class="stage-area">
+      <div id="pad-box" class="pad-box">
+        <canvas id="screen-canvas" width="1280" height="720"></canvas>
+        <video id="remote-video" autoplay playsinline muted class="hidden"></video>
+        <canvas id="overlay-canvas" width="1280" height="720"></canvas>
+        <div id="toast" class="toast hidden"></div>
+      </div>
+    </div>
+
+    <footer class="dock">
+      <div class="tabs">
+        <button id="tab-laser" type="button" class="tab active">🔴 雷射筆</button>
+        <button id="tab-draw" type="button" class="tab">🖍️ 圈重點</button>
+        <button id="tab-ctrl" type="button" class="tab">👆 操作簡報</button>
+      </div>
+
+      <div id="subbar" class="subbar"></div>
+
+      <div id="ctrl-extra" class="hidden" style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;gap:6px;">
+          <button id="btn-m-prev" type="button" class="btn" style="flex:1;padding:9px;">◀ 上一頁</button>
+          <span id="m-page" class="badge" style="display:flex;align-items:center;padding:0 12px;font-family:monospace;">1/3</span>
+          <button id="btn-m-next" type="button" class="btn" style="flex:1;padding:9px;">▶ 下一頁</button>
+        </div>
+        <form id="note-form" style="display:flex;gap:6px;">
+          <input id="note-input" type="text" placeholder="送出便利貼筆記到投影畫面..." style="flex:1;padding:8px 10px;font-size:13px;" />
+          <button type="submit" class="btn primary" style="padding:8px 14px;">送出</button>
+        </form>
+      </div>
+    </footer>
+  </div>
+
+  <script src="./vendor/peerjs.min.js"></script>
+  <script>
+    (() => {
+      const COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#84cc16'];
+      const joinView = document.getElementById('join-view');
+      const appView = document.getElementById('app-view');
+      const joinForm = document.getElementById('join-form');
+      const inputRoom = document.getElementById('input-room');
+      const inputName = document.getElementById('input-name');
+      const inputPin = document.getElementById('input-pin');
+      const joinErr = document.getElementById('join-err');
+      const swatches = document.getElementById('swatches');
+      const btnJoin = document.getElementById('btn-join');
+
+      const connDot = document.getElementById('conn-dot');
+      const userBadge = document.getElementById('user-badge');
+      const modeBadge = document.getElementById('mode-badge');
+      const stageArea = document.querySelector('.stage-area');
+      const padBox = document.getElementById('pad-box');
+      const screenCanvas = document.getElementById('screen-canvas');
+      const screenCtx = screenCanvas.getContext('2d');
+      const remoteVideo = document.getElementById('remote-video');
+      const overlayCanvas = document.getElementById('overlay-canvas');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const toastEl = document.getElementById('toast');
+
+      const tabLaser = document.getElementById('tab-laser');
+      const tabDraw = document.getElementById('tab-draw');
+      const tabCtrl = document.getElementById('tab-ctrl');
+      const subbar = document.getElementById('subbar');
+      const ctrlExtra = document.getElementById('ctrl-extra');
+      const mPageEl = document.getElementById('m-page');
+
+      const params = new URLSearchParams(location.search);
+      if (params.get('room')) inputRoom.value = params.get('room');
+      if (params.get('pin')) inputPin.value = params.get('pin');
+      inputName.value = localStorage.getItem('ap_web_name') || '';
+      let myColor = localStorage.getItem('ap_web_color') || COLORS[Math.floor(Math.random() * COLORS.length)];
+
+      let peer = null;
+      let conn = null;
+      let myUser = null;
+      let roomState = { mode: 'slides', freezeControl: false, page: 1, total: 3 };
+      let mode = 'laser'; // 'laser' | 'draw' | 'ctrl'
+      let persistInk = false;
+      let frameW = 1280;
+      let frameH = 720;
+
+      const lasers = new Map();
+      let strokes = [];
+      let ripples = [];
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2000);
+      }
+
+      function renderSwatches() {
+        swatches.innerHTML = COLORS.map(c =>
+          `<button type="button" data-c="${c}" class="swatch ${myColor === c ? 'active' : ''}" style="background:${c}"></button>`
+        ).join('');
+        swatches.querySelectorAll('.swatch').forEach(b => b.addEventListener('click', () => {
+          myColor = b.getAttribute('data-c');
+          localStorage.setItem('ap_web_color', myColor);
+          renderSwatches();
+        }));
+      }
+      renderSwatches();
+
+      function fitPadBox() {
+        const sr = stageArea.getBoundingClientRect();
+        const availW = Math.max(120, sr.width - 16);
+        const availH = Math.max(120, sr.height - 16);
+        const s = Math.min(availW / frameW, availH / frameH);
+        const pw = Math.floor(frameW * s);
+        const ph = Math.floor(frameH * s);
+        padBox.style.width = `${pw}px`;
+        padBox.style.height = `${ph}px`;
+        if (overlayCanvas.width !== pw || overlayCanvas.height !== ph) {
+          overlayCanvas.width = Math.max(1, pw);
+          overlayCanvas.height = Math.max(1, ph);
+        }
+      }
+      new ResizeObserver(fitPadBox).observe(stageArea);
+
+      function drawImageUrlToCanvas(dataUrl) {
+        if (!dataUrl) return;
+        const img = new Image();
+        img.onload = () => {
+          if (screenCanvas.width !== img.width || screenCanvas.height !== img.height) {
+            screenCanvas.width = img.width;
+            screenCanvas.height = img.height;
+          }
+          frameW = img.width;
+          frameH = img.height;
+          fitPadBox();
+          screenCtx.drawImage(img, 0, 0);
+        };
+        img.src = dataUrl;
+      }
+
+      function connectRoom() {
+        const roomId = inputRoom.value.trim();
+        const name = (inputName.value.trim() || '手機訪客').slice(0, 16);
+        const pin = inputPin.value.trim();
+        if (!roomId) return;
+
+        localStorage.setItem('ap_web_name', name);
+        localStorage.setItem('ap_web_color', myColor);
+        joinErr.classList.add('hidden');
+        btnJoin.textContent = '連線中...';
+        btnJoin.disabled = true;
+
+        if (peer) try { peer.destroy(); } catch (_) {}
+
+        peer = new Peer({
+          host: '0.peerjs.com',
+          port: 443,
+          secure: true,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun.cloudflare.com:3478' }
+            ]
+          }
+        });
+
+        peer.on('open', () => {
+          conn = peer.connect(roomId, { reliable: true });
+          conn.on('open', () => {
+            conn.send({ type: 'hello', name, color: myColor, pin });
+          });
+          conn.on('data', handleHostMsg);
+          conn.on('close', () => {
+            connDot.style.background = 'var(--err)';
+            showToast('與主控端連線已中斷，請點「重連」');
+          });
+          conn.on('error', () => {
+            btnJoin.disabled = false;
+            btnJoin.textContent = '連線加入協作畫面';
+          });
+        });
+
+        peer.on('call', (call) => {
+          call.answer();
+          call.on('stream', (stream) => {
+            remoteVideo.srcObject = stream;
+            remoteVideo.play().catch(() => {});
+            remoteVideo.onloadedmetadata = () => {
+              if (remoteVideo.videoWidth > 0) {
+                frameW = remoteVideo.videoWidth;
+                frameH = remoteVideo.videoHeight;
+                fitPadBox();
+              }
+            };
+          });
+        });
+
+        peer.on('error', (err) => {
+          btnJoin.disabled = false;
+          btnJoin.textContent = '連線加入協作畫面';
+          joinErr.textContent = `連線失敗：找不到房間或網路受限 (${err.type})`;
+          joinErr.classList.remove('hidden');
+        });
+      }
+
+      function handleHostMsg(msg) {
+        if (!msg || typeof msg !== 'object') return;
+        if (msg.type === 'auth_error') {
+          btnJoin.disabled = false;
+          btnJoin.textContent = '連線加入協作畫面';
+          joinErr.textContent = msg.message || 'PIN 碼錯誤';
+          joinErr.classList.remove('hidden');
+          return;
+        }
+        if (msg.type === 'init') {
+          btnJoin.disabled = false;
+          btnJoin.textContent = '連線加入協作畫面';
+          myUser = msg.user;
+          roomState = msg.state;
+          strokes = (msg.strokes || []).map(s => ({ ...s, t: performance.now() }));
+          joinView.classList.add('hidden');
+          appView.classList.remove('hidden');
+          connDot.style.background = 'var(--ok)';
+          updateUI();
+          if (msg.slideImage) drawImageUrlToCanvas(msg.slideImage);
+          fitPadBox();
+        } else if (msg.type === 'room_state') {
+          roomState = msg.state;
+          if (myUser && roomState.users) {
+            const me = roomState.users.find(u => u.id === myUser.id);
+            if (me) myUser = me;
+          }
+          updateUI();
+        } else if (msg.type === 'slide_frame') {
+          roomState.page = msg.page;
+          roomState.total = msg.total;
+          updateUI();
+          drawImageUrlToCanvas(msg.image);
+        } else if (msg.type === 'screen_snap') {
+          if (!remoteVideo.srcObject) {
+            screenCanvas.classList.remove('hidden');
+            drawImageUrlToCanvas(msg.image);
+          }
+        } else if (msg.type === 'laser_update') {
+          const now = performance.now();
+          const prev = lasers.get(msg.userId) || { trail: [] };
+          const trail = prev.trail || [];
+          trail.push({ nx: msg.nx, ny: msg.ny, t: now });
+          if (trail.length > 14) trail.shift();
+          lasers.set(msg.userId, { ...msg, trail, t: now });
+        } else if (msg.type === 'stroke_start') {
+          strokes.push({ ...msg.stroke, t: performance.now() });
+        } else if (msg.type === 'stroke_point') {
+          const s = strokes.find(x => x.id === msg.id);
+          if (s) {
+            s.points.push({ nx: msg.nx, ny: msg.ny });
+            s.t = performance.now();
+          }
+        } else if (msg.type === 'strokes_sync') {
+          strokes = (msg.strokes || []).map(s => ({ ...s, t: performance.now() }));
+        } else if (msg.type === 'ripple') {
+          ripples.push({ nx: msg.nx, ny: msg.ny, color: msg.color, t: performance.now() });
+        } else if (msg.type === 'notice') {
+          showToast(msg.message);
+        } else if (msg.type === 'kicked') {
+          showToast('已被主持人移除連線');
+          if (conn) conn.close();
+        }
+      }
+
+      function updateUI() {
+        if (myUser) {
+          userBadge.textContent = myUser.name;
+          userBadge.style.borderColor = myUser.color;
+        }
+        const isScreen = roomState.mode === 'screen';
+        modeBadge.textContent = isScreen ? '🖥️ 螢幕直播' : `📄 簡報 ${roomState.page}/${roomState.total}`;
+        mPageEl.textContent = `${roomState.page}/${roomState.total}`;
+        screenCanvas.classList.toggle('hidden', isScreen && !!remoteVideo.srcObject);
+        remoteVideo.classList.toggle('hidden', !isScreen);
+        renderSubbar();
+        fitPadBox();
+      }
+
+      function setMode(next) {
+        mode = next;
+        tabLaser.classList.toggle('active', mode === 'laser');
+        tabDraw.classList.toggle('active', mode === 'draw');
+        tabCtrl.classList.toggle('active', mode === 'ctrl');
+        ctrlExtra.classList.toggle('hidden', mode !== 'ctrl' || roomState.mode !== 'slides');
+        renderSubbar();
+        fitPadBox();
+      }
+
+      function renderSubbar() {
+        ctrlExtra.classList.toggle('hidden', mode !== 'ctrl' || roomState.mode !== 'slides');
+        if (mode === 'laser') {
+          subbar.innerHTML = `
+            <span class="muted">滑動移動雷射光點（所有人同步顯示）</span>
+            <span style="display:flex;align-items:center;gap:6px;"><span class="dot" style="background:${myColor}"></span>${myUser ? myUser.name : ''}</span>
+          `;
+        } else if (mode === 'draw') {
+          subbar.innerHTML = `
+            <div style="display:flex;gap:6px;align-items:center;">
+              ${COLORS.slice(0, 6).map(c => `<button type="button" data-pc="${c}" class="swatch ${myColor === c ? 'active' : ''}" style="width:20px;height:20px;background:${c}"></button>`).join('')}
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button id="btn-persist" type="button" class="btn">${persistInk ? '📌 永久' : '⏱ 4秒淡出'}</button>
+              <button id="btn-undo" type="button" class="btn">↩ 復原</button>
+              <button id="btn-clr" type="button" class="btn">清除</button>
+            </div>
+          `;
+          subbar.querySelectorAll('[data-pc]').forEach(b => b.addEventListener('click', () => {
+            myColor = b.getAttribute('data-pc');
+            renderSubbar();
+          }));
+          document.getElementById('btn-persist').addEventListener('click', () => { persistInk = !persistInk; renderSubbar(); });
+          document.getElementById('btn-undo').addEventListener('click', () => send({ type: 'stroke_undo' }));
+          document.getElementById('btn-clr').addEventListener('click', () => send({ type: 'stroke_clear_mine' }));
+        } else {
+          if (roomState.mode === 'screen') {
+            subbar.innerHTML = `<span style="color:var(--warn);">螢幕直播模式僅供觀看與雷射圈選（若要控制簡報翻頁，請主講人切回 PDF 簡報模式）</span>`;
+          } else {
+            const ok = myUser && myUser.canControl && !roomState.freezeControl;
+            subbar.innerHTML = `
+              <span style="color:${ok ? 'var(--ok)' : 'var(--err)'};font-weight:600;">
+                ${ok ? '✓ 可點擊畫面提示、控制翻頁與貼便利貼' : '🚫 主持人目前僅開放使用雷射筆'}
+              </span>
+            `;
+          }
+        }
+      }
+
+      function send(obj) {
+        if (conn && conn.open) {
+          try { conn.send(obj); } catch (_) {}
+        }
+      }
+
+      function getNorm(cx, cy) {
+        const r = padBox.getBoundingClientRect();
+        return {
+          nx: Math.max(0, Math.min(1, (cx - r.left) / Math.max(1, r.width))),
+          ny: Math.max(0, Math.min(1, (cy - r.top) / Math.max(1, r.height)))
+        };
+      }
+
+      let ptr = null;
+      let lastSend = 0;
+
+      padBox.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        padBox.setPointerCapture(e.pointerId);
+        if (remoteVideo.srcObject && remoteVideo.paused) remoteVideo.play().catch(() => {});
+        const { nx, ny } = getNorm(e.clientX, e.clientY);
+
+        if (mode === 'laser') {
+          if (myUser && !myUser.canLaser) { showToast('雷射筆權限已關閉'); return; }
+          ptr = { mode: 'laser' };
+          updateSelfLaser(nx, ny, true);
+          send({ type: 'laser', nx, ny, active: true });
+        } else if (mode === 'draw') {
+          if (myUser && !myUser.canLaser) { showToast('畫筆權限已關閉'); return; }
+          const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const stroke = { id, userId: myUser ? myUser.id : 'me', color: myColor, width: 4, points: [{ nx, ny }], persist: persistInk, t: performance.now() };
+          strokes.push(stroke);
+          ptr = { mode: 'draw', id, lastNx: nx, lastNy: ny };
+          send({ type: 'stroke_start', id, color: myColor, width: 4, nx, ny, persist: persistInk });
+        } else if (mode === 'ctrl') {
+          if (roomState.mode === 'slides') {
+            send({ type: 'control', action: 'tap', nx, ny });
+          }
+        }
+      });
+
+      padBox.addEventListener('pointermove', (e) => {
+        const { nx, ny } = getNorm(e.clientX, e.clientY);
+        const now = performance.now();
+        if (mode === 'laser') {
+          if (myUser && !myUser.canLaser) return;
+          const active = !!(ptr && ptr.mode === 'laser');
+          updateSelfLaser(nx, ny, active);
+          if (now - lastSend > 28) {
+            lastSend = now;
+            send({ type: 'laser', nx, ny, active });
+          }
+        } else if (ptr && ptr.mode === 'draw') {
+          const s = strokes.find(x => x.id === ptr.id);
+          if (s) { s.points.push({ nx, ny }); s.t = now; }
+          if (Math.hypot(nx - ptr.lastNx, ny - ptr.lastNy) > 0.004) {
+            ptr.lastNx = nx;
+            ptr.lastNy = ny;
+            send({ type: 'stroke_point', id: ptr.id, nx, ny });
+          }
+        }
+      });
+
+      function endPtr(e) {
+        if (!ptr) return;
+        const { nx, ny } = getNorm(e.clientX, e.clientY);
+        if (ptr.mode === 'laser') {
+          if (myUser && lasers.has(myUser.id)) lasers.get(myUser.id).active = false;
+          send({ type: 'laser', nx, ny, active: false });
+        }
+        ptr = null;
+      }
+      padBox.addEventListener('pointerup', endPtr);
+      padBox.addEventListener('pointercancel', endPtr);
+
+      function updateSelfLaser(nx, ny, active) {
+        if (!myUser) return;
+        const now = performance.now();
+        const prev = lasers.get(myUser.id) || { trail: [] };
+        const trail = prev.trail || [];
+        trail.push({ nx, ny, t: now });
+        if (trail.length > 14) trail.shift();
+        lasers.set(myUser.id, { userId: myUser.id, name: myUser.name, color: myUser.color, nx, ny, active, trail, t: now });
+      }
+
+      function drawOverlay(now) {
+        const w = overlayCanvas.width, h = overlayCanvas.height;
+        overlayCtx.clearRect(0, 0, w, h);
+
+        strokes = strokes.filter(s => {
+          let a = 1;
+          if (!s.persist) {
+            const age = now - (s.t || now);
+            if (age > 4500) return false;
+            if (age > 3500) a = 1 - (age - 3500) / 1000;
+          }
+          if (!s.points || s.points.length < 2) return true;
+          overlayCtx.save();
+          overlayCtx.globalAlpha = Math.max(0, Math.min(1, a));
+          overlayCtx.strokeStyle = s.color;
+          overlayCtx.lineWidth = (s.width || 4) * Math.max(0.7, w / 800);
+          overlayCtx.lineCap = 'round';
+          overlayCtx.lineJoin = 'round';
+          overlayCtx.beginPath();
+          overlayCtx.moveTo(s.points[0].nx * w, s.points[0].ny * h);
+          for (let i = 1; i < s.points.length; i++) overlayCtx.lineTo(s.points[i].nx * w, s.points[i].ny * h);
+          overlayCtx.stroke();
+          overlayCtx.restore();
+          return true;
+        });
+
+        ripples = ripples.filter(r => {
+          const age = now - r.t;
+          if (age > 600) return false;
+          const p = age / 600;
+          overlayCtx.save();
+          overlayCtx.globalAlpha = 1 - p;
+          overlayCtx.strokeStyle = r.color;
+          overlayCtx.lineWidth = 3;
+          overlayCtx.beginPath();
+          overlayCtx.arc(r.nx * w, r.ny * h, 8 + p * 24, 0, Math.PI * 2);
+          overlayCtx.stroke();
+          overlayCtx.restore();
+          return true;
+        });
+
+        for (const l of lasers.values()) {
+          const age = now - (l.t || 0);
+          if (!l.active && age > 1800) continue;
+          const lx = l.nx * w, ly = l.ny * h;
+          const scale = Math.max(0.8, w / 800);
+          overlayCtx.save();
+          l.trail = (l.trail || []).filter(p => now - p.t < 320);
+          for (let i = 1; i < l.trail.length; i++) {
+            overlayCtx.strokeStyle = l.color;
+            overlayCtx.globalAlpha = (i / l.trail.length) * 0.6;
+            overlayCtx.lineWidth = (2 + (i / l.trail.length) * 4) * scale;
+            overlayCtx.lineCap = 'round';
+            overlayCtx.beginPath();
+            overlayCtx.moveTo(l.trail[i - 1].nx * w, l.trail[i - 1].ny * h);
+            overlayCtx.lineTo(l.trail[i].nx * w, l.trail[i].ny * h);
+            overlayCtx.stroke();
+          }
+          overlayCtx.globalAlpha = 1;
+          overlayCtx.fillStyle = l.color;
+          overlayCtx.beginPath();
+          overlayCtx.arc(lx, ly, (l.active ? 7 : 5.5) * scale, 0, Math.PI * 2);
+          overlayCtx.fill();
+          overlayCtx.fillStyle = '#fff';
+          overlayCtx.beginPath();
+          overlayCtx.arc(lx, ly, 2.2 * scale, 0, Math.PI * 2);
+          overlayCtx.fill();
+
+          overlayCtx.font = `600 ${Math.round(12 * scale)}px sans-serif`;
+          const tw = overlayCtx.measureText(l.name).width + 12;
+          const px = Math.min(w - tw - 4, Math.max(4, lx + 10 * scale));
+          const py = Math.max(4, ly - 11 * scale);
+          overlayCtx.fillStyle = l.color;
+          overlayCtx.fillRect(px, py, tw, 20 * scale);
+          overlayCtx.fillStyle = '#fff';
+          overlayCtx.textBaseline = 'middle';
+          overlayCtx.fillText(l.name, px + 6, py + 10 * scale);
+          overlayCtx.restore();
+        }
+        requestAnimationFrame(drawOverlay);
+      }
+      requestAnimationFrame(drawOverlay);
+
+      joinForm.addEventListener('submit', (e) => { e.preventDefault(); connectRoom(); });
+      document.getElementById('btn-reconnect').addEventListener('click', connectRoom);
+      document.getElementById('btn-back').addEventListener('click', () => {
+        if (peer) try { peer.destroy(); } catch (_) {}
+        appView.classList.add('hidden');
+        joinView.classList.remove('hidden');
+      });
+      tabLaser.addEventListener('click', () => setMode('laser'));
+      tabDraw.addEventListener('click', () => setMode('draw'));
+      tabCtrl.addEventListener('click', () => setMode('ctrl'));
+      document.getElementById('btn-m-prev').addEventListener('click', () => send({ type: 'control', action: 'prev' }));
+      document.getElementById('btn-m-next').addEventListener('click', () => send({ type: 'control', action: 'next' }));
+      document.getElementById('note-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('note-input');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        send({ type: 'control', action: 'note', text: txt });
+        inp.value = '';
+      });
+    })();
+  </script>
+</body>
+</html>
