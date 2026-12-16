@@ -70,10 +70,12 @@
       gap: 16px;
       align-items: start;
     }
+    .main-grid > * { min-width: 0; }
     @media (max-width: 1024px) {
       .main-grid { grid-template-columns: 1fr; }
     }
     .panel {
+      min-width: 0;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
