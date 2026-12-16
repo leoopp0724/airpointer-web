@@ -1,0 +1,67 @@
+name: Build Windows Portable EXE
+
+on:
+  push:
+    branches: ["main"]
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+
+      - name: Run unit tests
+        run: |
+          python -m pytest -v tests/test_server.py
+
+      - name: Build single-file AirPointer.exe
+        run: |
+          pyinstaller --noconfirm --onefile --console --name AirPointer `
+            --add-data "static;static" `
+            --hidden-import uvicorn.logging `
+            --hidden-import uvicorn.loops `
+            --hidden-import uvicorn.loops.auto `
+            --hidden-import uvicorn.protocols `
+            --hidden-import uvicorn.protocols.http `
+            --hidden-import uvicorn.protocols.http.auto `
+            --hidden-import uvicorn.protocols.websockets `
+            --hidden-import uvicorn.protocols.websockets.auto `
+            --hidden-import uvicorn.lifespan `
+            --hidden-import uvicorn.lifespan.on `
+            --hidden-import websockets `
+            --hidden-import server `
+            --hidden-import overlay `
+            --hidden-import window_utils `
+            --hidden-import tunnel_helper `
+            launcher.py
+
+      - name: Smoke test compiled executable
+        run: |
+          .\dist\AirPointer.exe --help
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v1.0.$env:GITHUB_RUN_NUMBER"
+          gh release create $tag .\dist\AirPointer.exe `
+            --title "AirPointer $tag (Windows 免安裝版)" `
+            --notes "下載 AirPointer.exe 並點兩下即可啟動（內建自動外網穿透、PIN 碼保護與 QR Code）。"

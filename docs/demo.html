@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirPointer 線上互動展示版</title>
+  <style>
+    :root {
+      --background: #0d1117;
+      --content: #11161d;
+      --card: #161b22;
+      --sidebar: #1c222b;
+      --border: #2b323b;
+      --card-border: #262d36;
+      --foreground: #f0f6fc;
+      --muted-foreground: #9ca3af;
+      --placeholder: #6b7280;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #21262d;
+      --secondary-foreground: #e5e7eb;
+      --accent: #38bdf8;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+    }
+    .hidden { display: none !important; }
+    .container { max-width: 1380px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .pill {
+      font-size: 12px; padding: 3px 8px; border-radius: 6px;
+      background: var(--secondary); color: var(--secondary-foreground); border: 1px solid var(--border);
+    }
+    .muted { font-size: 12px; color: var(--muted-foreground); margin: 4px 0 0; }
+    .controls-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg {
+      display: inline-flex; padding: 3px; border-radius: 8px;
+      background: var(--secondary); border: 1px solid var(--border); gap: 3px;
+    }
+    .btn {
+      padding: 6px 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card); color: var(--foreground);
+      cursor: pointer; text-decoration: none;
+    }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.seg-btn { border: none; background: transparent; color: var(--muted-foreground); }
+    .btn.seg-btn.active { background: var(--primary); color: #fff; }
+    select, input[type="text"] {
+      padding: 6px 10px; border-radius: 7px; font-size: 12px;
+      background: var(--content); color: var(--foreground); border: 1px solid var(--border);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+    .stage-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      overflow: hidden;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--content);
+    }
+    .stage-logical {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 800px;
+      height: 500px;
+      transform-origin: top left;
+    }
+    .touch-surface {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .toast {
+      position: absolute; bottom: 52px; left: 50%; transform: translateX(-50%);
+      padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: var(--card); color: var(--foreground); border: 1px solid var(--border);
+      pointer-events: none; z-index: 75; white-space: nowrap;
+    }
+    .participants-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    @media (max-width: 640px) {
+      .participants-grid { grid-template-columns: 1fr; }
+    }
+    .p-card {
+      padding: 8px 10px; border-radius: 8px; background: var(--content); border: 1px solid var(--card-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .log-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 10px; border-radius: 8px; background: var(--content); border: 1px solid var(--card-border); font-size: 12px;
+    }
+    .mode-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+      padding: 4px; border-radius: 8px; background: var(--secondary); border: 1px solid var(--border);
+    }
+    .subbar {
+      padding: 8px 10px; border-radius: 8px; background: var(--content); border: 1px solid var(--card-border);
+      font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .key-strip { display: flex; gap: 6px; overflow-x: auto; }
+    .key-strip::-webkit-scrollbar { display: none; }
+    .swatch {
+      width: 20px; height: 20px; border-radius: 999px; border: 2px solid transparent; cursor: pointer;
+    }
+    .swatch.active { border-color: #ffffff; transform: scale(1.1); }
+    .sim-win {
+      position: absolute; border-radius: 10px; background: var(--card); border: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    .sim-win.auth { border: 2px solid var(--foreground); }
+    .sim-win.dimmed { opacity: 0.65; }
+    .sim-titlebar {
+      height: 36px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between;
+      background: var(--sidebar); border-bottom: 1px solid var(--card-border); cursor: move; flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title-row">
+          <h1>AirPointer 線上互動展示版</h1>
+          <span class="pill">免下載體驗雙端操作</span>
+          <a href="./index.html" class="btn">← 返回下載首頁</a>
+        </div>
+        <p class="muted">左側為電腦螢幕與透明置頂雷射層，右側為手機瀏覽器畫面。支援 6 位成員同時雷射筆與圈重點。</p>
+      </div>
+      <div class="controls-row">
+        <div class="seg">
+          <button id="btn-scope-window" type="button" class="btn seg-btn">🔒 鎖定特定視窗</button>
+          <button id="btn-scope-full" type="button" class="btn seg-btn">🖥️ 整個螢幕畫面</button>
+        </div>
+        <select id="select-target-window">
+          <option value="pdf">授權視窗：產品企劃簡報.pdf</option>
+          <option value="ai">授權視窗：AI 運作終端機</option>
+        </select>
+        <button id="btn-sim-bots" type="button" class="btn">👥 模擬 5 位夥伴同步：開啟</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <!-- LEFT: HOST -->
+      <section class="panel">
+        <div class="row-between">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13px;">🖥️ 主機電腦螢幕（含透明置頂雷射層）</strong>
+            <span id="host-scope-badge" class="pill">目前授權：僅產品企劃簡報</span>
+          </div>
+          <span id="host-arbitration-status" class="pill" style="font-family:monospace;">游標狀態：6 人同步待命</span>
+        </div>
+
+        <div id="host-monitor-box" class="stage-wrapper">
+          <div id="host-stage" class="stage-logical"></div>
+          <canvas id="host-overlay-canvas" width="800" height="500" class="stage-logical" style="pointer-events:none;z-index:60;"></canvas>
+          <div id="host-toast" class="toast hidden"></div>
+        </div>
+
+        <div class="row-between">
+          <span class="muted">已連線 6 位成員權限（主持人可即時開關）</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-freeze-touch" type="button" class="btn">僅允許雷射筆（凍結觸控）</button>
+            <button id="btn-host-clear-ink" type="button" class="btn">清除所有圈選筆記</button>
+          </div>
+        </div>
+
+        <div id="host-participants-bar" class="participants-grid"></div>
+
+        <div class="log-strip">
+          <span style="color:var(--muted-foreground);">系統紀錄</span>
+          <span id="event-log-line" style="font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">系統就緒：6 台手機同時連線測試中</span>
+        </div>
+      </section>
+
+      <!-- RIGHT: PHONE -->
+      <section class="panel" style="max-width:440px;width:100%;margin:0 auto;">
+        <div class="row-between" style="padding-bottom:8px;border-bottom:1px solid var(--card-border);">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <strong style="font-size:13px;">📱 手機端網頁視角</strong>
+            <span style="font-size:12px;color:var(--success);font-weight:600;">● 已連線</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <label for="select-active-phone" class="muted" style="margin:0;">切換操作身分</label>
+            <select id="select-active-phone">
+              <option value="p1">1號 你 (紅)</option>
+              <option value="p2">2號 小美 (藍)</option>
+              <option value="p3">3號 阿哲 (綠)</option>
+              <option value="p4">4號 雅婷 (黃)</option>
+              <option value="p5">5號 志明 (粉)</option>
+              <option value="p6">6號 佩珊 (青)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button id="phone-mode-laser" type="button" class="btn seg-btn">🔴 雷射筆</button>
+          <button id="phone-mode-draw" type="button" class="btn seg-btn">🖍️ 圈重點</button>
+          <button id="phone-mode-touch" type="button" class="btn seg-btn">👆 觸控電腦</button>
+        </div>
+
+        <div id="phone-subtoolbar" class="subbar"></div>
+
+        <div class="row-between">
+          <span id="phone-hint-text" class="muted" style="margin:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滑動發出即時雷射光點</span>
+          <button id="btn-phone-zoom" type="button" class="btn">🔍 已放大授權視窗</button>
+        </div>
+
+        <div id="phone-pad" class="stage-wrapper touch-surface" style="border-width:2px;cursor:crosshair;">
+          <div id="phone-stage" class="stage-logical" style="pointer-events:none;"></div>
+          <canvas id="phone-overlay-canvas" width="800" height="500" class="stage-logical" style="pointer-events:none;z-index:60;"></canvas>
+          <div id="phone-toast" class="toast hidden" style="bottom:8px;"></div>
+        </div>
+
+        <div class="key-strip">
+          <button data-vkey="enter" type="button" class="btn vkey-btn" style="flex-shrink:0;">⏎ Enter</button>
+          <button data-vkey="space" type="button" class="btn vkey-btn" style="flex-shrink:0;">␣ 空白</button>
+          <button data-vkey="ctrl_c" type="button" class="btn vkey-btn" style="flex-shrink:0;">Ctrl+C</button>
+          <button data-vkey="up" type="button" class="btn vkey-btn" style="flex-shrink:0;">▲ 上頁/捲</button>
+          <button data-vkey="down" type="button" class="btn vkey-btn" style="flex-shrink:0;">▼ 下頁/捲</button>
+        </div>
+
+        <form id="phone-text-form" style="display:flex;gap:6px;">
+          <input id="phone-text-input" type="text" placeholder="輸入指令給 AI 或在簡報留筆記..." style="flex:1;" />
+          <button type="submit" class="btn primary">送出</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STAGE_W = 800;
+      const STAGE_H = 500;
+      const state = {
+        scope: 'window',
+        targetWindowId: 'pdf',
+        activeWindowId: 'pdf',
+        windowOrder: ['ai', 'pdf'],
+        windows: {
+          pdf: { id: 'pdf', title: '產品企劃簡報.pdf', x: 24, y: 42, w: 430, h: 386 },
+          ai: { id: 'ai', title: 'AI 運作終端機', x: 344, y: 66, w: 432, h: 372 }
+        },
+        secretOpen: false,
+        secretBounds: { x: 200, y: 95, w: 400, h: 270 },
+        pdfPage: 1,
+        pdfChecks: [false, true, false],
+        pdfVotes: { a: 4, b: 2 },
+        pdfNotes: ['小美：6 個人用也很順'],
+        aiRunning: true,
+        aiProgress: 64,
+        aiStep: 3,
+        aiScrollOffset: 0,
+        aiLogs: [
+          '[09:42:10] 初始化多代理人工作區完成',
+          '[09:45:22] 正在執行單元測試與效能檢查...',
+          '[09:47:15] 等待確認是否寫入設定檔'
+        ],
+        freezeTouch: false,
+        simBots: true,
+        activePhoneId: 'p1',
+        phoneMode: 'laser',
+        phoneAutoZoom: true,
+        drawPersist: false,
+        drawWidth: 4,
+        dragLock: null,
+        users: {
+          p1: { id: 'p1', name: '你', color: '#ef4444', canLaser: true, canTouch: true, customColor: '#ef4444' },
+          p2: { id: 'p2', name: '小美', color: '#3b82f6', canLaser: true, canTouch: true, customColor: '#3b82f6' },
+          p3: { id: 'p3', name: '阿哲', color: '#10b981', canLaser: true, canTouch: false, customColor: '#10b981' },
+          p4: { id: 'p4', name: '雅婷', color: '#f59e0b', canLaser: true, canTouch: false, customColor: '#f59e0b' },
+          p5: { id: 'p5', name: '志明', color: '#ec4899', canLaser: true, canTouch: false, customColor: '#ec4899' },
+          p6: { id: 'p6', name: '佩珊', color: '#06b6d4', canLaser: true, canTouch: false, customColor: '#06b6d4' }
+        },
+        lasers: {},
+        strokes: [],
+        ripples: []
+      };
+
+      const hostMonitorBox = document.getElementById('host-monitor-box');
+      const hostStage = document.getElementById('host-stage');
+      const hostCanvas = document.getElementById('host-overlay-canvas');
+      const hostCtx = hostCanvas.getContext('2d');
+      const hostToast = document.getElementById('host-toast');
+      const hostScopeBadge = document.getElementById('host-scope-badge');
+      const hostArbitrationStatus = document.getElementById('host-arbitration-status');
+      const hostParticipantsBar = document.getElementById('host-participants-bar');
+      const eventLogLine = document.getElementById('event-log-line');
+
+      const phonePad = document.getElementById('phone-pad');
+      const phoneStage = document.getElementById('phone-stage');
+      const phoneCanvas = document.getElementById('phone-overlay-canvas');
+      const phoneCtx = phoneCanvas.getContext('2d');
+      const phoneToast = document.getElementById('phone-toast');
+      const phoneSubtoolbar = document.getElementById('phone-subtoolbar');
+      const phoneHintText = document.getElementById('phone-hint-text');
+
+      const btnScopeWindow = document.getElementById('btn-scope-window');
+      const btnScopeFull = document.getElementById('btn-scope-full');
+      const selectTargetWindow = document.getElementById('select-target-window');
+      const btnSimBots = document.getElementById('btn-sim-bots');
+      const btnFreezeTouch = document.getElementById('btn-freeze-touch');
+      const btnHostClearInk = document.getElementById('btn-host-clear-ink');
+      const selectActivePhone = document.getElementById('select-active-phone');
+      const btnPhoneZoom = document.getElementById('btn-phone-zoom');
+      const btnModeLaser = document.getElementById('phone-mode-laser');
+      const btnModeDraw = document.getElementById('phone-mode-draw');
+      const btnModeTouch = document.getElementById('phone-mode-touch');
+
+      let hTimer = null, pTimer = null;
+      const showHostToast = (m) => { hostToast.textContent = m; hostToast.classList.remove('hidden'); clearTimeout(hTimer); hTimer = setTimeout(() => hostToast.classList.add('hidden'), 2000); };
+      const showPhoneToast = (m) => { phoneToast.textContent = m; phoneToast.classList.remove('hidden'); clearTimeout(pTimer); pTimer = setTimeout(() => phoneToast.classList.add('hidden'), 1800); };
+      const logEvent = (m) => { eventLogLine.textContent = m; };
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const isInRect = (x, y, r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+      const escapeHtml = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+      function bringToFront(wid) {
+        state.activeWindowId = wid;
+        state.windowOrder = state.windowOrder.filter(i => i !== wid).concat(wid);
+      }
+
+      function buildDesktopHTML() {
+        const wPdf = state.windows.pdf, wAi = state.windows.ai;
+        const pdfZ = state.windowOrder.indexOf('pdf') + 10;
+        const aiZ = state.windowOrder.indexOf('ai') + 10;
+        const pdfAuth = state.scope === 'full' || state.targetWindowId === 'pdf';
+        const aiAuth = state.scope === 'full' || state.targetWindowId === 'ai';
+
+        let pdfBody = '';
+        if (state.pdfPage === 1) {
+          const items = ['確認下週 6 人協作版測試', '完成外網穿透壓力測試', '補充課堂掃碼操作說明'];
+          pdfBody = `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div style="font-weight:700;">1. Q4 AI 與多機協作檢核</div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">
+                <div style="padding:8px;border-radius:6px;background:var(--content);border:1px solid var(--card-border);">
+                  <div style="font-size:12px;color:var(--muted-foreground);">連線延遲</div>
+                  <div style="font-weight:700;color:var(--success);font-family:monospace;">64 ms</div>
+                </div>
+                <div style="padding:8px;border-radius:6px;background:var(--content);border:1px solid var(--card-border);">
+                  <div style="font-size:12px;color:var(--muted-foreground);">同時連線</div>
+                  <div style="font-weight:700;color:var(--accent);font-family:monospace;">6 / 15</div>
+                </div>
+                <div style="padding:8px;border-radius:6px;background:var(--content);border:1px solid var(--card-border);">
+                  <div style="font-size:12px;color:var(--muted-foreground);">待決議</div>
+                  <div style="font-weight:700;color:var(--warning);font-family:monospace;">2 項</div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:6px;">
+                ${items.map((t, i) => `
+                  <button data-action="pdf-check-${i}" type="button" class="btn" style="display:flex;align-items:center;gap:8px;text-align:left;background:var(--content);">
+                    <span style="width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);background:${state.pdfChecks[i] ? 'var(--primary)' : 'var(--card)'};color:#fff;">${state.pdfChecks[i] ? '✓' : ''}</span>
+                    <span style="${state.pdfChecks[i] ? 'text-decoration:line-through;color:var(--muted-foreground);' : ''}">${t}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        } else if (state.pdfPage === 2) {
+          pdfBody = `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div style="font-weight:700;">2. 審閱者即時補充筆記</div>
+              <div style="padding:10px;border-radius:8px;background:var(--content);border:1px solid var(--card-border);display:flex;flex-direction:column;gap:6px;min-height:140px;">
+                <div class="row-between">
+                  <span style="font-size:12px;font-weight:600;">留言清單 (${state.pdfNotes.length})</span>
+                  <button data-action="pdf-clear-notes" type="button" class="btn">清空</button>
+                </div>
+                ${state.pdfNotes.slice(-4).map(n => `<div style="padding:6px 8px;border-radius:6px;background:var(--card);border:1px solid var(--card-border);font-size:12px;">${escapeHtml(n)}</div>`).join('')}
+              </div>
+            </div>
+          `;
+        } else {
+          pdfBody = `
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <div style="font-weight:700;">3. 6 人小組快速投票</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <button data-action="pdf-vote-a" type="button" class="btn" style="padding:12px;text-align:left;display:flex;flex-direction:column;gap:4px;">
+                  <span>👍 方案 A：透明雷射層</span>
+                  <span style="color:var(--accent);font-family:monospace;">得票：${state.pdfVotes.a}</span>
+                </button>
+                <button data-action="pdf-vote-b" type="button" class="btn" style="padding:12px;text-align:left;display:flex;flex-direction:column;gap:4px;">
+                  <span>💡 方案 B：輪流控制鎖</span>
+                  <span style="color:var(--warning);font-family:monospace;">得票：${state.pdfVotes.b}</span>
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
+        const logs = state.aiLogs.slice(Math.max(0, state.aiLogs.length - 4 - state.aiScrollOffset), state.aiLogs.length - state.aiScrollOffset);
+
+        return `
+          <div style="height:32px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:var(--sidebar);border-bottom:1px solid var(--border);font-size:12px;">
+            <span>工作桌面 · ${state.scope === 'window' ? '僅特定視窗可操作' : '全螢幕皆可操作'}</span>
+            <span style="font-family:monospace;color:var(--muted-foreground);">10:25 AM</span>
+          </div>
+          <div style="position:absolute;top:48px;left:16px;display:flex;flex-direction:column;gap:10px;z-index:2;">
+            <button data-action="open-secret" type="button" class="btn" style="width:92px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <span style="font-size:18px;">📁</span><span>機密報表</span>
+            </button>
+            <button data-action="focus-ai" type="button" class="btn" style="width:92px;padding:8px;display:flex;flex-direction:column;align-items:center;gap:4px;">
+              <span style="font-size:18px;">🤖</span><span>AI 監控台</span>
+            </button>
+          </div>
+          <div data-win-id="pdf" style="left:${wPdf.x}px;top:${wPdf.y}px;width:${wPdf.w}px;height:${wPdf.h}px;z-index:${pdfZ};" class="sim-win ${state.scope === 'window' && state.targetWindowId === 'pdf' ? 'auth' : ''} ${!pdfAuth ? 'dimmed' : ''}">
+            <div data-drag-win="pdf" class="sim-titlebar">
+              <span style="font-size:12px;font-weight:700;">📄 產品企劃簡報.pdf ${state.scope === 'window' && state.targetWindowId === 'pdf' ? '· 授權中' : ''}</span>
+              <div style="display:flex;align-items:center;gap:4px;">
+                <button data-action="pdf-prev" type="button" class="btn">◀</button>
+                <span style="font-size:12px;font-family:monospace;">${state.pdfPage}/3</span>
+                <button data-action="pdf-next" type="button" class="btn">▶</button>
+              </div>
+            </div>
+            <div style="padding:14px;flex:1;overflow:hidden;">${pdfBody}</div>
+          </div>
+
+          <div data-win-id="ai" style="left:${wAi.x}px;top:${wAi.y}px;width:${wAi.w}px;height:${wAi.h}px;z-index:${aiZ};" class="sim-win ${state.scope === 'window' && state.targetWindowId === 'ai' ? 'auth' : ''} ${!aiAuth ? 'dimmed' : ''}">
+            <div data-drag-win="ai" class="sim-titlebar">
+              <span style="font-size:12px;font-weight:700;">🤖 AI 運作終端機 ${state.scope === 'window' && state.targetWindowId === 'ai' ? '· 授權中' : ''}</span>
+              <span style="font-size:12px;color:${state.aiRunning ? 'var(--success)' : 'var(--warning)'};">● ${state.aiRunning ? '運作中' : '已暫停'}</span>
+            </div>
+            <div style="padding:12px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+              <div>
+                <div class="row-between" style="font-size:12px;margin-bottom:4px;">
+                  <span style="color:var(--muted-foreground);">Step ${state.aiStep}/5</span>
+                  <span style="font-family:monospace;">${state.aiProgress}%</span>
+                </div>
+                <div style="height:10px;border-radius:99px;background:var(--content);border:1px solid var(--card-border);overflow:hidden;">
+                  <div style="height:100%;width:${state.aiProgress}%;background:var(--primary);"></div>
+                </div>
+              </div>
+              <div style="flex:1;padding:10px;border-radius:8px;background:var(--content);border:1px solid var(--card-border);font-family:monospace;font-size:12px;display:flex;flex-direction:column;gap:4px;overflow:hidden;">
+                ${logs.map(l => `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(l)}</div>`).join('')}
+              </div>
+              <div class="row-between">
+                <div style="display:flex;gap:6px;">
+                  <button data-action="ai-toggle-run" type="button" class="btn">${state.aiRunning ? '⏸ 暫停' : '▶ 繼續'}</button>
+                  <button data-action="ai-confirm" type="button" class="btn primary">⏎ 確認步驟</button>
+                  <button data-action="ai-reset" type="button" class="btn">重跑</button>
+                </div>
+                <div style="display:flex;gap:4px;">
+                  <button data-action="ai-scroll-up" type="button" class="btn">▲</button>
+                  <button data-action="ai-scroll-down" type="button" class="btn">▼</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          ${state.secretOpen ? `
+            <div data-win-id="secret" style="left:${state.secretBounds.x}px;top:${state.secretBounds.y}px;width:${state.secretBounds.w}px;height:${state.secretBounds.h}px;z-index:45;" class="sim-win">
+              <div class="sim-titlebar">
+                <span style="font-size:12px;font-weight:700;">📁 機密財務報表（僅全螢幕模式可開）</span>
+                <button data-action="close-secret" type="button" class="btn">關閉</button>
+              </div>
+              <div style="padding:14px;font-size:12px;display:flex;flex-direction:column;gap:8px;">
+                <div>只有在「整個螢幕畫面」模式下，手機才點得到桌面的這個檔案！</div>
+                <div style="padding:10px;border-radius:8px;background:var(--content);border:1px solid var(--card-border);font-family:monospace;">預留預算：NT$ 1,280,000</div>
+              </div>
+            </div>
+          ` : ''}
+
+          <div style="position:absolute;bottom:0;left:0;right:0;height:44px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:var(--sidebar);border-top:1px solid var(--border);z-index:40;">
+            <div style="display:flex;gap:6px;">
+              <button data-action="focus-pdf" type="button" class="btn ${state.activeWindowId === 'pdf' ? 'primary' : ''}">📄 簡報.pdf</button>
+              <button data-action="focus-ai" type="button" class="btn ${state.activeWindowId === 'ai' ? 'primary' : ''}">🤖 AI 終端</button>
+              <button data-action="open-secret" type="button" class="btn">📁 機密表</button>
+            </div>
+            <span style="font-size:12px;color:var(--muted-foreground);">AirPointer</span>
+          </div>
+        `;
+      }
+
+      let hostDrag = null, isHostMouseDown = false;
+      function renderStages() {
+        const html = buildDesktopHTML();
+        hostStage.innerHTML = html;
+        phoneStage.innerHTML = html;
+        hostStage.querySelectorAll('[data-action]').forEach(btn => {
+          btn.addEventListener('click', (e) => { e.stopPropagation(); performAction(btn.getAttribute('data-action'), '🖥️ 本機滑鼠'); });
+        });
+        hostStage.querySelectorAll('[data-win-id]').forEach(w => {
+          w.addEventListener('mousedown', (e) => {
+            isHostMouseDown = true;
+            if (e.target.closest('[data-action]')) return;
+            const id = w.getAttribute('data-win-id');
+            if ((id === 'pdf' || id === 'ai') && state.activeWindowId !== id) { bringToFront(id); renderStages(); }
+          });
+        });
+        hostStage.querySelectorAll('[data-drag-win]').forEach(bar => {
+          bar.addEventListener('mousedown', (e) => {
+            if (e.target.closest('button')) return;
+            const wid = bar.getAttribute('data-drag-win');
+            const rect = hostMonitorBox.getBoundingClientRect();
+            hostDrag = { wid, startX: e.clientX, startY: e.clientY, scale: rect.width / STAGE_W, origX: state.windows[wid].x, origY: state.windows[wid].y };
+          });
+        });
+        updateScales();
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        if (!hostDrag) return;
+        const w = state.windows[hostDrag.wid];
+        w.x = clamp(Math.round(hostDrag.origX + (e.clientX - hostDrag.startX) / hostDrag.scale), 0, STAGE_W - w.w);
+        w.y = clamp(Math.round(hostDrag.origY + (e.clientY - hostDrag.startY) / hostDrag.scale), 32, STAGE_H - 44 - w.h);
+        renderStages();
+      });
+      window.addEventListener('mouseup', () => { hostDrag = null; isHostMouseDown = false; });
+
+      function updateScales() {
+        const hR = hostMonitorBox.getBoundingClientRect();
+        if (hR.width > 0) {
+          const hs = hR.width / STAGE_W;
+          hostStage.style.transform = `scale(${hs})`;
+          hostCanvas.style.transform = `scale(${hs})`;
+        }
+        const pR = phonePad.getBoundingClientRect();
+        if (pR.width > 0) {
+          if (state.scope === 'window' && state.phoneAutoZoom) {
+            const win = state.windows[state.targetWindowId];
+            const s = Math.min(pR.width / win.w, pR.height / win.h);
+            const ox = (pR.width - win.w * s) / 2, oy = (pR.height - win.h * s) / 2;
+            const tx = `translate(${ox}px, ${oy}px) scale(${s}) translate(${-win.x}px, ${-win.y}px)`;
+            phoneStage.style.transform = tx;
+            phoneCanvas.style.transform = tx;
+          } else {
+            const ps = pR.width / STAGE_W;
+            phoneStage.style.transform = `scale(${ps})`;
+            phoneCanvas.style.transform = `scale(${ps})`;
+          }
+        }
+      }
+
+      function performAction(action, src) {
+        if (action === 'pdf-prev') { state.pdfPage = state.pdfPage > 1 ? state.pdfPage - 1 : 3; bringToFront('pdf'); logEvent(`${src} 切至第 ${state.pdfPage} 頁`); }
+        else if (action === 'pdf-next') { state.pdfPage = state.pdfPage < 3 ? state.pdfPage + 1 : 1; bringToFront('pdf'); logEvent(`${src} 切至第 ${state.pdfPage} 頁`); }
+        else if (action.startsWith('pdf-check-')) { const i = Number(action.split('-')[2]); state.pdfChecks[i] = !state.pdfChecks[i]; bringToFront('pdf'); logEvent(`${src} 更新檢核第 ${i + 1} 項`); }
+        else if (action === 'pdf-vote-a') { state.pdfVotes.a++; bringToFront('pdf'); logEvent(`${src} 投給方案 A`); }
+        else if (action === 'pdf-vote-b') { state.pdfVotes.b++; bringToFront('pdf'); logEvent(`${src} 投給方案 B`); }
+        else if (action === 'pdf-clear-notes') { state.pdfNotes = []; bringToFront('pdf'); }
+        else if (action === 'ai-toggle-run') { state.aiRunning = !state.aiRunning; bringToFront('ai'); state.aiLogs.push(`${src} ${state.aiRunning ? '繼續' : '暫停'}任務`); }
+        else if (action === 'ai-confirm') { bringToFront('ai'); if (state.aiStep < 5) { state.aiStep++; state.aiProgress = state.aiStep * 20; } state.aiLogs.push(`${src} 核准執行 Step ${state.aiStep}/5`); }
+        else if (action === 'ai-reset') { bringToFront('ai'); state.aiStep = 1; state.aiProgress = 20; state.aiRunning = true; state.aiLogs = ['[重設] 啟動 AI 任務...']; }
+        else if (action === 'ai-scroll-up') { state.aiScrollOffset = Math.min(Math.max(0, state.aiLogs.length - 4), state.aiScrollOffset + 1); }
+        else if (action === 'ai-scroll-down') { state.aiScrollOffset = Math.max(0, state.aiScrollOffset - 1); }
+        else if (action === 'open-secret') { state.secretOpen = true; logEvent(`${src} 開啟機密表`); }
+        else if (action === 'close-secret') { state.secretOpen = false; }
+        else if (action === 'focus-pdf') { bringToFront('pdf'); }
+        else if (action === 'focus-ai') { bringToFront('ai'); }
+        renderStages();
+      }
+
+      function canUserTouch(uid, gx, gy) {
+        const u = state.users[uid];
+        if (state.freezeTouch) return { ok: false, reason: '🚫 主持人已凍結觸控（僅保留雷射筆）' };
+        if (!u.canTouch) return { ok: false, reason: `🚫 「${u.name}」僅有雷射筆權限` };
+        const now = performance.now();
+        if (state.dragLock && state.dragLock.userId !== uid && state.dragLock.until > now) return { ok: false, reason: '⏳ 其他人拖曳視窗中' };
+        if (state.scope === 'window' && !isInRect(gx, gy, state.windows[state.targetWindowId])) {
+          return { ok: false, reason: `🔒 安全攔截：僅授權觸控「${state.windows[state.targetWindowId].title}」` };
+        }
+        return { ok: true };
+      }
+
+      function dispatchRemoteTap(uid, gx, gy) {
+        const chk = canUserTouch(uid, gx, gy);
+        const u = state.users[uid];
+        if (!chk.ok) { showPhoneToast(chk.reason); showHostToast(chk.reason); logEvent(chk.reason); return; }
+        state.ripples.push({ x: gx, y: gy, color: u.color, createdAt: performance.now() });
+        const hR = hostStage.getBoundingClientRect();
+        const sx = hR.left + (gx / STAGE_W) * hR.width, sy = hR.top + (gy / STAGE_H) * hR.height;
+        let container = hostStage, hitWin = null;
+        if (state.secretOpen && isInRect(gx, gy, state.secretBounds) && state.scope === 'full') {
+          container = hostStage.querySelector('[data-win-id="secret"]') || hostStage;
+        } else {
+          for (let i = state.windowOrder.length - 1; i >= 0; i--) {
+            const wid = state.windowOrder[i];
+            if (state.scope === 'window' && wid !== state.targetWindowId) continue;
+            if (isInRect(gx, gy, state.windows[wid])) { hitWin = wid; container = hostStage.querySelector(`[data-win-id="${wid}"]`) || hostStage; break; }
+          }
+        }
+        const btns = Array.from(container.querySelectorAll('[data-action]'));
+        let hitAct = null;
+        for (let i = btns.length - 1; i >= 0; i--) {
+          const r = btns[i].getBoundingClientRect();
+          if (sx >= r.left && sx <= r.right && sy >= r.top && sy <= r.bottom) {
+            if (state.scope === 'window' && !hitWin) continue;
+            hitAct = btns[i].getAttribute('data-action');
+            break;
+          }
+        }
+        if (hitAct) performAction(hitAct, `📱 ${u.name}`);
+        else if (hitWin && state.scope === 'full') { bringToFront(hitWin); renderStages(); }
+      }
+
+      function getPhoneLogicalCoords(cx, cy) {
+        const r = phoneStage.getBoundingClientRect();
+        return { gx: clamp(((cx - r.left) / r.width) * STAGE_W, 0, STAGE_W), gy: clamp(((cy - r.top) / r.height) * STAGE_H, 0, STAGE_H) };
+      }
+
+      let activePointer = null, currentStroke = null;
+      phonePad.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        phonePad.setPointerCapture(e.pointerId);
+        const { gx, gy } = getPhoneLogicalCoords(e.clientX, e.clientY);
+        const uid = state.activePhoneId, u = state.users[uid];
+        if (state.phoneMode === 'laser') {
+          if (!u.canLaser) { showPhoneToast('🚫 雷射筆權限已關閉'); return; }
+          updateLaser(uid, gx, gy, true);
+          activePointer = { mode: 'laser' };
+        } else if (state.phoneMode === 'draw') {
+          if (!u.canLaser) { showPhoneToast('🚫 畫筆權限已關閉'); return; }
+          currentStroke = { id: Date.now(), userId: uid, color: u.customColor, width: 4, points: [{ x: gx, y: gy }], createdAt: performance.now(), persist: state.drawPersist };
+          state.strokes.push(currentStroke);
+          activePointer = { mode: 'draw' };
+        } else {
+          const chk = canUserTouch(uid, gx, gy);
+          if (!chk.ok) { showPhoneToast(chk.reason); showHostToast(chk.reason); return; }
+          let dWin = null;
+          if (state.scope === 'full') {
+            for (let i = state.windowOrder.length - 1; i >= 0; i--) {
+              const wid = state.windowOrder[i], w = state.windows[wid];
+              if (gx >= w.x && gx <= w.x + w.w && gy >= w.y && gy <= w.y + 36) { dWin = wid; break; }
+            }
+          }
+          activePointer = { mode: 'touch', startGx: gx, startGy: gy, moved: false, dragWinId: dWin, origX: dWin ? state.windows[dWin].x : 0, origY: dWin ? state.windows[dWin].y : 0 };
+          if (dWin) { state.dragLock = { userId: uid, until: performance.now() + 2500 }; bringToFront(dWin); renderStages(); }
+        }
+      });
+
+      phonePad.addEventListener('pointermove', (e) => {
+        const { gx, gy } = getPhoneLogicalCoords(e.clientX, e.clientY);
+        const uid = state.activePhoneId, u = state.users[uid];
+        if (state.phoneMode === 'laser') {
+          if (u.canLaser) updateLaser(uid, gx, gy, !!(activePointer && activePointer.mode === 'laser'));
+        } else if (activePointer && activePointer.mode === 'draw' && currentStroke) {
+          const pts = currentStroke.points, last = pts[pts.length - 1];
+          if (Math.hypot(gx - last.x, gy - last.y) >= 2.5) { pts.push({ x: gx, y: gy }); currentStroke.createdAt = performance.now(); }
+        } else if (activePointer && activePointer.mode === 'touch') {
+          if (Math.hypot(gx - activePointer.startGx, gy - activePointer.startGy) > 6) activePointer.moved = true;
+          if (activePointer.dragWinId && activePointer.moved) {
+            state.dragLock = { userId: uid, until: performance.now() + 1800 };
+            const w = state.windows[activePointer.dragWinId];
+            w.x = clamp(Math.round(activePointer.origX + (gx - activePointer.startGx)), 0, STAGE_W - w.w);
+            w.y = clamp(Math.round(activePointer.origY + (gy - activePointer.startGy)), 32, STAGE_H - 44 - w.h);
+            renderStages();
+          }
+        }
+      });
+
+      function endPtr(e) {
+        if (!activePointer) return;
+        const { gx, gy } = getPhoneLogicalCoords(e.clientX, e.clientY);
+        const uid = state.activePhoneId;
+        if (activePointer.mode === 'laser' && state.lasers[uid]) state.lasers[uid].active = false;
+        if (activePointer.mode === 'draw' && currentStroke) { currentStroke.createdAt = performance.now(); currentStroke = null; }
+        if (activePointer.mode === 'touch') {
+          if (!activePointer.moved) dispatchRemoteTap(uid, gx, gy);
+          if (state.dragLock && state.dragLock.userId === uid) state.dragLock = null;
+        }
+        activePointer = null;
+      }
+      phonePad.addEventListener('pointerup', endPtr);
+      phonePad.addEventListener('pointercancel', endPtr);
+
+      function updateLaser(uid, x, y, active) {
+        const now = performance.now();
+        if (!state.lasers[uid]) state.lasers[uid] = { x, y, trail: [], active, lastMove: now };
+        const l = state.lasers[uid];
+        l.x = x; l.y = y; l.active = active; l.lastMove = now;
+        l.trail.push({ x, y, t: now });
+        if (l.trail.length > 14) l.trail.shift();
+      }
+
+      document.querySelectorAll('.vkey-btn').forEach(b => b.addEventListener('click', () => {
+        const k = b.getAttribute('data-vkey'), uid = state.activePhoneId, u = state.users[uid];
+        const t = state.scope === 'window' ? state.targetWindowId : state.activeWindowId, w = state.windows[t];
+        const chk = canUserTouch(uid, w.x + 20, w.y + 20);
+        if (!chk.ok) { showPhoneToast(chk.reason); showHostToast(chk.reason); return; }
+        if (t === 'ai') {
+          if (k === 'enter') performAction('ai-confirm', `📱 ${u.name}`);
+          else if (k === 'space') performAction('ai-toggle-run', `📱 ${u.name}`);
+          else if (k === 'ctrl_c') { state.aiRunning = false; state.aiLogs.push(`^C ${u.name} 中斷`); renderStages(); }
+          else if (k === 'up') performAction('ai-scroll-up', `📱 ${u.name}`);
+          else if (k === 'down') performAction('ai-scroll-down', `📱 ${u.name}`);
+        } else {
+          if (k === 'up') performAction('pdf-prev', `📱 ${u.name}`);
+          else performAction('pdf-next', `📱 ${u.name}`);
+        }
+      }));
+
+      document.getElementById('phone-text-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('phone-text-input'), txt = inp.value.trim();
+        if (!txt) return;
+        const uid = state.activePhoneId, u = state.users[uid];
+        const t = state.scope === 'window' ? state.targetWindowId : state.activeWindowId, w = state.windows[t];
+        const chk = canUserTouch(uid, w.x + 20, w.y + 20);
+        if (!chk.ok) { showPhoneToast(chk.reason); showHostToast(chk.reason); return; }
+        if (t === 'ai') { bringToFront('ai'); state.aiLogs.push(`> [${u.name}] ${txt}`, `[AI] 已收到「${txt}」`); }
+        else { bringToFront('pdf'); state.pdfPage = 2; state.pdfNotes.push(`${u.name}：${txt}`); }
+        inp.value = '';
+        renderStages();
+      });
+
+      setInterval(() => {
+        if (state.aiRunning && !isHostMouseDown && !hostDrag && !(activePointer && activePointer.mode === 'touch')) {
+          state.aiProgress = state.aiProgress >= 100 ? 15 : state.aiProgress + 1;
+          if (state.aiProgress % 20 === 0 && state.aiStep < 5) state.aiStep++;
+          renderStages();
+        }
+      }, 900);
+
+      let botTick = 0, lastDraw = 0;
+      function stepBots(now) {
+        if (!state.simBots) return;
+        botTick += 0.03;
+        const win = state.scope === 'window' ? state.windows[state.targetWindowId] : state.windows.pdf;
+        const bots = [
+          { id: 'p2', ox: 0.45, oy: 0.42, fx: 1.1, fy: 1.5, rx: 75, ry: 45 },
+          { id: 'p3', ox: 0.55, oy: 0.58, fx: 0.9, fy: 1.3, rx: 85, ry: 38 },
+          { id: 'p4', ox: 0.38, oy: 0.65, fx: 1.4, fy: 1.0, rx: 60, ry: 42 },
+          { id: 'p5', ox: 0.62, oy: 0.35, fx: 0.7, fy: 1.2, rx: 70, ry: 50 },
+          { id: 'p6', ox: 0.50, oy: 0.50, fx: 1.2, fy: 0.8, rx: 95, ry: 35 }
+        ];
+        for (const b of bots) {
+          if (state.activePhoneId === b.id || !state.users[b.id].canLaser) continue;
+          const bx = win.x + win.w * b.ox + Math.cos(botTick * b.fx) * b.rx;
+          const by = win.y + win.h * b.oy + Math.sin(botTick * b.fy) * b.ry;
+          updateLaser(b.id, bx, by, true);
+        }
+        if (now - lastDraw > 5000 && state.users.p2.canLaser) {
+          lastDraw = now;
+          const pts = [], rx = win.x + 120 + Math.random() * 140, ry = win.y + 120 + Math.random() * 100;
+          for (let a = 0; a <= Math.PI * 2.1; a += 0.35) pts.push({ x: rx + Math.cos(a) * 32, y: ry + Math.sin(a) * 18 });
+          state.strokes.push({ id: 'b' + now, userId: 'p2', color: '#3b82f6', width: 3.5, points: pts, createdAt: now, persist: false });
+        }
+      }
+
+      function drawCtx(ctx, now) {
+        ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+        if (state.scope === 'window') {
+          const w = state.windows[state.targetWindowId];
+          ctx.save(); ctx.fillStyle = 'rgba(0,0,0,0.16)';
+          ctx.beginPath(); ctx.rect(0, 0, STAGE_W, STAGE_H); ctx.rect(w.x, w.y, w.w, w.h); ctx.fill('evenodd'); ctx.restore();
+        }
+        state.strokes = state.strokes.filter(s => {
+          let a = 1;
+          if (!s.persist) { const age = now - s.createdAt; if (age > 4300) return false; if (age > 3400) a = 1 - (age - 3400) / 900; }
+          if (s.points.length < 2) return true;
+          ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = s.color; ctx.lineWidth = s.width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(s.points[0].x, s.points[0].y);
+          for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
+          ctx.stroke(); ctx.restore();
+          return true;
+        });
+        state.ripples = state.ripples.filter(r => {
+          const age = now - r.createdAt; if (age > 600) return false;
+          const p = age / 600;
+          ctx.save(); ctx.globalAlpha = 1 - p; ctx.strokeStyle = r.color; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(r.x, r.y, 6 + p * 20, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+          return true;
+        });
+        for (const uid of Object.keys(state.lasers)) {
+          const l = state.lasers[uid], u = state.users[uid];
+          if (!u || !u.canLaser) continue;
+          const idle = now - l.lastMove;
+          if (!l.active && idle > 1600) continue;
+          ctx.save();
+          l.trail = l.trail.filter(p => now - p.t < 300);
+          for (let i = 1; i < l.trail.length; i++) {
+            ctx.strokeStyle = u.color; ctx.globalAlpha = (i / l.trail.length) * 0.6; ctx.lineWidth = 2 + (i / l.trail.length) * 3.5;
+            ctx.beginPath(); ctx.moveTo(l.trail[i - 1].x, l.trail[i - 1].y); ctx.lineTo(l.trail[i].x, l.trail[i].y); ctx.stroke();
+          }
+          ctx.globalAlpha = 1; ctx.fillStyle = u.color; ctx.beginPath(); ctx.arc(l.x, l.y, 5.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(l.x, l.y, 2, 0, Math.PI * 2); ctx.fill();
+          ctx.font = '600 12px sans-serif';
+          const tw = ctx.measureText(u.name).width + 12;
+          const px = clamp(l.x + 10, 4, STAGE_W - tw - 4), py = clamp(l.y - 10, 4, STAGE_H - 24);
+          ctx.fillStyle = u.color; ctx.beginPath(); ctx.roundRect(px, py, tw, 20, 6); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(u.name, px + 6, py + 10);
+          ctx.restore();
+        }
+      }
+
+      function loop(now) { stepBots(now); drawCtx(hostCtx, now); drawCtx(phoneCtx, now); requestAnimationFrame(loop); }
+
+      function renderHostControls() {
+        btnScopeWindow.className = `btn seg-btn ${state.scope === 'window' ? 'active' : ''}`;
+        btnScopeFull.className = `btn seg-btn ${state.scope === 'full' ? 'active' : ''}`;
+        selectTargetWindow.classList.toggle('hidden', state.scope !== 'window');
+        btnPhoneZoom.classList.toggle('hidden', state.scope !== 'window');
+        btnPhoneZoom.textContent = state.phoneAutoZoom ? '🔍 已放大授權視窗' : '🖥️ 顯示全桌面預覽';
+        hostScopeBadge.textContent = state.scope === 'window' ? `目前授權：僅「${state.windows[state.targetWindowId].title}」` : '目前授權：整個電腦螢幕';
+        btnSimBots.textContent = state.simBots ? '👥 模擬 5 位夥伴同步：開啟' : '👥 模擬 5 位夥伴同步：關閉';
+        btnFreezeTouch.textContent = state.freezeTouch ? '🔓 恢復手機觸控' : '僅允許雷射筆（凍結觸控）';
+        hostParticipantsBar.innerHTML = Object.values(state.users).map(u => `
+          <div class="p-card">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span class="dot" style="background:${u.color};"></span>
+              <span style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${u.name}</span>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button data-tl="${u.id}" type="button" class="btn ${u.canLaser ? 'primary' : ''}" style="padding:3px 7px;">雷射</button>
+              <button data-tt="${u.id}" type="button" class="btn ${u.canTouch && !state.freezeTouch ? 'primary' : ''}" style="padding:3px 7px;">觸控</button>
+            </div>
+          </div>
+        `).join('');
+        hostParticipantsBar.querySelectorAll('[data-tl]').forEach(b => b.addEventListener('click', () => {
+          const id = b.getAttribute('data-tl'); state.users[id].canLaser = !state.users[id].canLaser; renderHostControls();
+        }));
+        hostParticipantsBar.querySelectorAll('[data-tt]').forEach(b => b.addEventListener('click', () => {
+          const id = b.getAttribute('data-tt'); state.users[id].canTouch = !state.users[id].canTouch; renderHostControls(); renderPhoneControls();
+        }));
+      }
+
+      function renderPhoneControls() {
+        btnModeLaser.className = `btn seg-btn ${state.phoneMode === 'laser' ? 'active' : ''}`;
+        btnModeDraw.className = `btn seg-btn ${state.phoneMode === 'draw' ? 'active' : ''}`;
+        btnModeTouch.className = `btn seg-btn ${state.phoneMode === 'touch' ? 'active' : ''}`;
+        const u = state.users[state.activePhoneId];
+        if (state.phoneMode === 'laser') {
+          phoneHintText.textContent = '滑動即發出即時雷射光點，6 人可同時使用';
+          phoneSubtoolbar.innerHTML = `<span>目前光點：</span><strong><span class="dot" style="background:${u.color};vertical-align:middle;margin-right:4px;"></span>${u.name}</strong>`;
+        } else if (state.phoneMode === 'draw') {
+          phoneHintText.textContent = '按住拖曳即可在電腦畫面上畫圈標記重點';
+          const cols = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
+          phoneSubtoolbar.innerHTML = `
+            <div style="display:flex;gap:6px;align-items:center;">${cols.map(c => `<button data-pc="${c}" type="button" class="swatch ${u.customColor === c ? 'active' : ''}" style="background:${c};"></button>`).join('')}</div>
+            <div style="display:flex;gap:6px;">
+              <button id="bp-persist" type="button" class="btn">${state.drawPersist ? '📌 永久' : '⏱ 4秒淡出'}</button>
+              <button id="bp-undo" type="button" class="btn">↩ 復原</button>
+              <button id="bp-clear" type="button" class="btn">清除我的</button>
+            </div>`;
+          phoneSubtoolbar.querySelectorAll('[data-pc]').forEach(b => b.addEventListener('click', () => { u.customColor = b.getAttribute('data-pc'); renderPhoneControls(); }));
+          document.getElementById('bp-persist').addEventListener('click', () => { state.drawPersist = !state.drawPersist; renderPhoneControls(); });
+          document.getElementById('bp-undo').addEventListener('click', () => {
+            for (let i = state.strokes.length - 1; i >= 0; i--) if (state.strokes[i].userId === u.id) { state.strokes.splice(i, 1); break; }
+          });
+          document.getElementById('bp-clear').addEventListener('click', () => { state.strokes = state.strokes.filter(s => s.userId !== u.id); });
+        } else {
+          phoneHintText.textContent = state.scope === 'window' ? '點選視窗內按鈕；點視窗外將被攔截' : '全螢幕觸控模式';
+          phoneSubtoolbar.innerHTML = `<span>觸控權限：</span><strong style="color:${u.canTouch && !state.freezeTouch ? 'var(--success)' : 'var(--error)'};">${state.freezeTouch ? '🚫 已凍結' : (u.canTouch ? '✓ 允許觸控' : '🚫 僅雷射筆')}</strong>`;
+        }
+      }
+
+      btnScopeWindow.addEventListener('click', () => { state.scope = 'window'; state.secretOpen = false; bringToFront(state.targetWindowId); renderHostControls(); renderPhoneControls(); renderStages(); });
+      btnScopeFull.addEventListener('click', () => { state.scope = 'full'; renderHostControls(); renderPhoneControls(); renderStages(); });
+      selectTargetWindow.addEventListener('change', (e) => { state.targetWindowId = e.target.value; bringToFront(state.targetWindowId); renderHostControls(); renderStages(); });
+      btnSimBots.addEventListener('click', () => { state.simBots = !state.simBots; if (!state.simBots) { ['p2','p3','p4','p5','p6'].forEach(k => delete state.lasers[k]); } renderHostControls(); });
+      btnFreezeTouch.addEventListener('click', () => { state.freezeTouch = !state.freezeTouch; renderHostControls(); renderPhoneControls(); });
+      btnHostClearInk.addEventListener('click', () => { state.strokes = []; });
+      selectActivePhone.addEventListener('change', (e) => { state.activePhoneId = e.target.value; renderPhoneControls(); });
+      btnPhoneZoom.addEventListener('click', () => { state.phoneAutoZoom = !state.phoneAutoZoom; renderHostControls(); updateScales(); });
+      btnModeLaser.addEventListener('click', () => { state.phoneMode = 'laser'; renderPhoneControls(); });
+      btnModeDraw.addEventListener('click', () => { state.phoneMode = 'draw'; renderPhoneControls(); });
+      btnModeTouch.addEventListener('click', () => { state.phoneMode = 'touch'; renderPhoneControls(); });
+
+      const ro = new ResizeObserver(updateScales);
+      ro.observe(hostMonitorBox);
+      ro.observe(phonePad);
+      renderHostControls();
+      renderPhoneControls();
+      renderStages();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

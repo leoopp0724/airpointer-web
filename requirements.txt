@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+mss>=9.0.1
+pillow>=10.4.0
+pyautogui>=0.9.54
+qrcode>=8.0
+python-multipart>=0.0.9
+# Optional (recommended) for displaying floating laser dots & highlight circles directly over your laptop desktop:
+PySide6>=6.7.0

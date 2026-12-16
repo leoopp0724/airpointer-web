@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirPointer — 電腦端主持人控制台</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #182028;
+      --surface: #11171d;
+      --border: #2a3441;
+      --fg: #f0f4f8;
+      --muted: #93a1b2;
+      --accent: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 13px; margin: 0; }
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+    .qr-box img {
+      width: 200px;
+      height: 200px;
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 8px;
+    }
+    .url-pill {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 12px;
+      word-break: break-all;
+      color: var(--fg);
+    }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.warn {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #111;
+    }
+    input[type="text"], select {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 13px;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      gap: 4px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .user-list { display: flex; flex-direction: column; gap: 8px; }
+    .user-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .logs {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 12px;
+      max-height: 160px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>AirPointer 主持人控制台</h1>
+        <p class="muted">管理手機掃碼連線、設定鎖定特定視窗或全螢幕，以及即時控制多機權限。</p>
+      </div>
+      <div class="row">
+        <a href="/join" target="_blank" class="btn" style="text-decoration:none;">本機開啟測試網頁</a>
+        <button id="btn-clear-ink" type="button" class="btn">🧹 清除所有螢幕圈選</button>
+        <button id="btn-freeze" type="button" class="btn">僅保留雷射筆（凍結觸控）</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: QR CODE & ACCESS -->
+      <section class="card">
+        <h2>手機掃碼連線（免裝 App）</h2>
+        <div class="qr-box">
+          <div id="tunnel-status" class="muted" style="font-weight:600; color: var(--fg);"></div>
+          <img id="qr-img" src="/api/qr.png" alt="手機掃描加入 QR Code" />
+          <p class="muted">請用手機內建<strong>「相機」</strong>直接對準掃描（或 LINE 掃碼），點開連結即可使用。</p>
+          <div id="join-url-box" class="url-pill">載入中...</div>
+          <div id="pin-badge" class="muted" style="font-weight:600;"></div>
+          <div class="row" style="width:100%; justify-content:center;">
+            <button id="btn-copy-url" type="button" class="btn primary">複製連線網址</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label class="muted" for="input-pin">連線安全 PIN 碼（選填，留空則免密碼）</label>
+          <div class="row">
+            <input id="input-pin" type="text" placeholder="例如：1234" />
+            <button id="btn-save-pin" type="button" class="btn">套用 PIN</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label class="muted" for="input-public-url">外網穿透網址（選填，例如 Cloudflare Tunnel）</label>
+          <div class="row">
+            <input id="input-public-url" type="text" placeholder="https://xxx.trycloudflare.com" />
+            <button id="btn-save-url" type="button" class="btn">更新 QR</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: SCOPE, USERS, LOGS -->
+      <section style="display:flex; flex-direction:column; gap:18px;">
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h2>授權觀看與觸控範圍</h2>
+            <div class="seg">
+              <button id="scope-window" type="button">🔒 鎖定特定視窗</button>
+              <button id="scope-full" type="button">🖥️ 整個螢幕畫面</button>
+            </div>
+          </div>
+
+          <div id="window-picker-row" class="row">
+            <select id="select-window"></select>
+            <button id="btn-refresh-wins" type="button" class="btn">🔄 重新掃描視窗</button>
+          </div>
+          <p id="scope-hint" class="muted">
+            「鎖定特定視窗」可確保手機端只看到並只點得到你選定的檔案或網頁，點不到桌面其他內容。
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <h2>已連線手機裝置 (<span id="user-count">0</span>)</h2>
+            <span class="muted">單獨切換每台手機的雷射與觸控權限</span>
+          </div>
+          <div id="user-list" class="user-list">
+            <p class="muted">尚無手機連線，請用手機相機掃描左側 QR Code 加入。</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>即時系統操作紀錄</h2>
+          <div id="event-logs" class="logs"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const qrImg = document.getElementById('qr-img');
+      const tunnelStatusEl = document.getElementById('tunnel-status');
+      const pinBadgeEl = document.getElementById('pin-badge');
+      const joinUrlBox = document.getElementById('join-url-box');
+      const btnCopyUrl = document.getElementById('btn-copy-url');
+      const inputPin = document.getElementById('input-pin');
+      const btnSavePin = document.getElementById('btn-save-pin');
+      const inputPublicUrl = document.getElementById('input-public-url');
+      const btnSaveUrl = document.getElementById('btn-save-url');
+
+      const btnScopeWin = document.getElementById('scope-window');
+      const btnScopeFull = document.getElementById('scope-full');
+      const windowPickerRow = document.getElementById('window-picker-row');
+      const selectWindow = document.getElementById('select-window');
+      const btnRefreshWins = document.getElementById('btn-refresh-wins');
+      const btnFreeze = document.getElementById('btn-freeze');
+      const btnClearInk = document.getElementById('btn-clear-ink');
+
+      const userCount = document.getElementById('user-count');
+      const userList = document.getElementById('user-list');
+      const eventLogs = document.getElementById('event-logs');
+
+      let currentState = null;
+      let lastJoinUrl = '';
+
+      async function postJson(url, body) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body || {})
+        });
+        return res.json();
+      }
+
+      function renderState(s) {
+        currentState = s;
+        if (s.join_url && s.join_url !== lastJoinUrl) {
+          lastJoinUrl = s.join_url;
+          refreshQR();
+        }
+        joinUrlBox.textContent = s.join_url;
+        tunnelStatusEl.textContent = s.tunnel_status || (s.public_url ? '外網穿透已連線' : '區網連線模式');
+        pinBadgeEl.textContent = s.pin ? `安全 PIN 碼：${s.pin}` : '未設定 PIN 碼（建議外網連線時設定）';
+        if (document.activeElement !== inputPin) inputPin.value = s.pin || '';
+        if (document.activeElement !== inputPublicUrl) inputPublicUrl.value = s.public_url || '';
+
+        btnScopeWin.classList.toggle('active', s.scope === 'window');
+        btnScopeFull.classList.toggle('active', s.scope === 'full');
+        windowPickerRow.style.display = s.scope === 'window' ? 'flex' : 'none';
+
+        // Window options
+        const wins = s.windows || [];
+        if (wins.length === 0) {
+          selectWindow.innerHTML = '<option value="">（未偵測到獨立視窗）</option>';
+        } else {
+          selectWindow.innerHTML = wins.map(w =>
+            `<option value="${w.id}" ${w.id === s.target_window_id ? 'selected' : ''}>${escapeHtml(w.title)} (${w.width}x${w.height})</option>`
+          ).join('');
+        }
+
+        // Freeze button
+        btnFreeze.classList.toggle('warn', !!s.freeze_touch);
+        btnFreeze.textContent = s.freeze_touch ? '🔓 恢復所有手機觸控' : '僅保留雷射筆（凍結觸控）';
+
+        // Users
+        const users = s.users || [];
+        userCount.textContent = users.length;
+        if (users.length === 0) {
+          userList.innerHTML = '<p class="muted">尚無手機連線，請用手機相機掃描左側 QR Code 加入。</p>';
+        } else {
+          userList.innerHTML = users.map(u => `
+            <div class="user-item">
+              <div class="row">
+                <span class="dot" style="background:${u.color};"></span>
+                <strong>${escapeHtml(u.name)}</strong>
+              </div>
+              <div class="row">
+                <button type="button" class="btn ${u.can_laser ? 'primary' : ''}" data-u="${u.id}" data-act="laser">
+                  雷射 ${u.can_laser ? '開' : '關'}
+                </button>
+                <button type="button" class="btn ${u.can_touch ? 'primary' : ''}" data-u="${u.id}" data-act="touch">
+                  觸控 ${u.can_touch ? '開' : '關'}
+                </button>
+                <button type="button" class="btn" data-u="${u.id}" data-act="kick">移除</button>
+              </div>
+            </div>
+          `).join('');
+
+          userList.querySelectorAll('button[data-u]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const uid = btn.getAttribute('data-u');
+              const act = btn.getAttribute('data-act');
+              const target = users.find(x => x.id === uid);
+              if (!target) return;
+              if (act === 'laser') await postJson(`/api/host/user/${uid}`, { can_laser: !target.can_laser });
+              if (act === 'touch') await postJson(`/api/host/user/${uid}`, { can_touch: !target.can_touch });
+              if (act === 'kick') await postJson(`/api/host/user/${uid}`, { kick: true });
+            });
+          });
+        }
+
+        // Logs
+        eventLogs.innerHTML = (s.events || []).slice().reverse().map(e => `<div>${escapeHtml(e)}</div>`).join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+      }
+
+      function refreshQR() {
+        qrImg.src = `/api/qr.png?t=${Date.now()}`;
+      }
+
+      function connectHostWS() {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${proto}//${location.host}/ws/host`);
+        ws.onmessage = (ev) => {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'state') renderState(msg.state);
+        };
+        ws.onclose = () => setTimeout(connectHostWS, 1500);
+      }
+
+      btnCopyUrl.addEventListener('click', async () => {
+        if (!currentState) return;
+        await navigator.clipboard.writeText(currentState.join_url);
+        btnCopyUrl.textContent = '已複製！';
+        setTimeout(() => btnCopyUrl.textContent = '複製連線網址', 1500);
+      });
+
+      btnSavePin.addEventListener('click', async () => {
+        await postJson('/api/host/config', { pin: inputPin.value.trim() });
+        refreshQR();
+      });
+
+      btnSaveUrl.addEventListener('click', async () => {
+        await postJson('/api/host/config', { public_url: inputPublicUrl.value.trim() });
+        refreshQR();
+      });
+
+      btnScopeWin.addEventListener('click', async () => {
+        await postJson('/api/host/config', { scope: 'window' });
+      });
+
+      btnScopeFull.addEventListener('click', async () => {
+        await postJson('/api/host/config', { scope: 'full' });
+      });
+
+      selectWindow.addEventListener('change', async () => {
+        if (selectWindow.value) {
+          await postJson('/api/host/config', { scope: 'window', target_window_id: selectWindow.value });
+        }
+      });
+
+      btnRefreshWins.addEventListener('click', async () => {
+        await fetch('/api/windows');
+      });
+
+      btnFreeze.addEventListener('click', async () => {
+        if (!currentState) return;
+        await postJson('/api/host/config', { freeze_touch: !currentState.freeze_touch });
+      });
+
+      btnClearInk.addEventListener('click', async () => {
+        await postJson('/api/host/clear', {});
+      });
+
+      fetch('/api/info?include_pin=true').then(r => r.json()).then(renderState);
+      connectHostWS();
+    })();
+  </script>
+</body>
+</html>

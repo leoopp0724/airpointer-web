@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AirPointer — 手機雷射筆與螢幕觸控</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #182028;
+      --surface: #11171d;
+      --border: #2a3441;
+      --fg: #f0f4f8;
+      --muted: #93a1b2;
+      --accent: #2563eb;
+      --accent-fg: #ffffff;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+      overscroll-behavior: none;
+    }
+    .hidden { display: none !important; }
+    .join-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .join-card {
+      width: 100%;
+      max-width: 390px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .join-card h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .muted { color: var(--muted); font-size: 13px; margin: 0; line-height: 1.5; }
+    label.field-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="password"]:focus {
+      border-color: var(--accent);
+    }
+    .swatches { display: flex; gap: 10px; align-items: center; }
+    .swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+    }
+    .swatch.active { border-color: #ffffff; transform: scale(1.1); }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-ghost {
+      background: var(--surface);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-ghost.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Main Controller Layout */
+    .app-shell {
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .badge {
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stage-area {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      position: relative;
+      background: #090d11;
+    }
+    .pad-box {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .pad-box canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #overlay-canvas { pointer-events: none; }
+    .toast {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(24, 32, 40, 0.94);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .controls-dock {
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .mode-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .key-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .key-strip::-webkit-scrollbar { display: none; }
+    .text-row {
+      display: flex;
+      gap: 6px;
+    }
+    .text-row input { flex: 1; padding: 8px 10px; font-size: 13px; }
+    .err-box {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- JOIN SCREEN -->
+  <div id="join-view" class="join-wrap">
+    <form id="join-form" class="join-card">
+      <div>
+        <h1>AirPointer 協作連線</h1>
+        <p class="muted" style="margin-top:4px;">連線後可用手機當雷射筆圈重點，或觸控操作電腦畫面。</p>
+      </div>
+
+      <div>
+        <label class="field-label" for="input-name">你的顯示名稱</label>
+        <input id="input-name" type="text" maxlength="16" placeholder="例如：小明、會議室手機" required />
+      </div>
+
+      <div>
+        <label class="field-label">選擇雷射筆 / 畫筆顏色</label>
+        <div id="join-swatches" class="swatches"></div>
+      </div>
+
+      <div id="pin-field" class="hidden">
+        <label class="field-label" for="input-pin">房間 PIN 碼</label>
+        <input id="input-pin" type="password" inputmode="numeric" placeholder="請輸入電腦端顯示的 PIN 碼" />
+      </div>
+
+      <div id="join-error" class="err-box hidden"></div>
+
+      <button type="submit" class="btn-primary">加入電腦協作畫面</button>
+    </form>
+  </div>
+
+  <!-- MAIN CONTROLLER SCREEN -->
+  <div id="app-view" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span id="conn-dot" class="dot" style="background: var(--ok);"></span>
+        <span id="user-pill" class="badge" style="color: var(--fg); font-weight: 600;">手機</span>
+        <span id="scope-pill" class="badge">全螢幕</span>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button id="btn-reconnect" type="button" class="btn-ghost">重連</button>
+        <button id="btn-leave" type="button" class="btn-ghost">換名字</button>
+      </div>
+    </header>
+
+    <div class="stage-area">
+      <div id="pad-box" class="pad-box">
+        <canvas id="screen-canvas"></canvas>
+        <canvas id="overlay-canvas"></canvas>
+        <div id="toast" class="toast hidden"></div>
+      </div>
+    </div>
+
+    <footer class="controls-dock">
+      <div class="mode-tabs" role="tablist">
+        <button id="tab-laser" type="button" class="mode-tab active">🔴 雷射筆</button>
+        <button id="tab-draw" type="button" class="mode-tab">🖍️ 圈重點</button>
+        <button id="tab-touch" type="button" class="mode-tab">👆 觸控電腦</button>
+      </div>
+
+      <!-- Contextual Subbar -->
+      <div id="subbar" class="subbar"></div>
+
+      <!-- Virtual Keys + Text Input -->
+      <div id="touch-extra" class="hidden" style="display:flex; flex-direction:column; gap:6px;">
+        <div class="key-strip">
+          <button type="button" class="btn-ghost vkey" data-key="enter">⏎ Enter</button>
+          <button type="button" class="btn-ghost vkey" data-key="space">␣ 空白</button>
+          <button type="button" class="btn-ghost vkey" data-key="ctrl_c">Ctrl+C</button>
+          <button type="button" class="btn-ghost vkey" data-key="up">▲ 上捲</button>
+          <button type="button" class="btn-ghost vkey" data-key="down">▼ 下捲</button>
+          <button type="button" class="btn-ghost vkey" data-key="backspace">⌫ 退格</button>
+          <button type="button" class="btn-ghost vkey" data-key="esc">Esc</button>
+        </div>
+        <form id="text-form" class="text-row">
+          <input id="text-input" type="text" placeholder="輸入文字送到電腦（支援中文）..." />
+          <button type="submit" class="btn-primary" style="padding:8px 14px; font-size:13px;">送出</button>
+        </form>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6', '#84cc16'];
+      const joinView = document.getElementById('join-view');
+      const appView = document.getElementById('app-view');
+      const joinForm = document.getElementById('join-form');
+      const inputName = document.getElementById('input-name');
+      const inputPin = document.getElementById('input-pin');
+      const pinField = document.getElementById('pin-field');
+      const joinError = document.getElementById('join-error');
+      const joinSwatches = document.getElementById('join-swatches');
+
+      const connDot = document.getElementById('conn-dot');
+      const userPill = document.getElementById('user-pill');
+      const scopePill = document.getElementById('scope-pill');
+      const padBox = document.getElementById('pad-box');
+      const screenCanvas = document.getElementById('screen-canvas');
+      const screenCtx = screenCanvas.getContext('2d');
+      const overlayCanvas = document.getElementById('overlay-canvas');
+      const overlayCtx = overlayCanvas.getContext('2d');
+      const toastEl = document.getElementById('toast');
+
+      const tabLaser = document.getElementById('tab-laser');
+      const tabDraw = document.getElementById('tab-draw');
+      const tabTouch = document.getElementById('tab-touch');
+      const subbar = document.getElementById('subbar');
+      const touchExtra = document.getElementById('touch-extra');
+
+      let selectedColor = localStorage.getItem('ap_color') || COLORS[0];
+      inputName.value = localStorage.getItem('ap_name') || '';
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlPin = urlParams.get('pin') || '';
+      if (urlPin) inputPin.value = urlPin;
+
+      let ws = null;
+      let myUser = null;
+      let roomState = null;
+      let mode = 'laser'; // 'laser' | 'draw' | 'touch'
+      let touchGesture = 'click'; // 'click' | 'scroll'
+      let persistInk = false;
+      let lasers = new Map();
+      let strokes = [];
+      let ripples = [];
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2200);
+      }
+
+      function renderJoinSwatches() {
+        joinSwatches.innerHTML = COLORS.map(c =>
+          `<button type="button" data-c="${c}" class="swatch ${c === selectedColor ? 'active' : ''}" style="background:${c}"></button>`
+        ).join('');
+        joinSwatches.querySelectorAll('.swatch').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedColor = btn.getAttribute('data-c');
+            localStorage.setItem('ap_color', selectedColor);
+            renderJoinSwatches();
+          });
+        });
+      }
+      renderJoinSwatches();
+
+      fetch('/api/info').then(r => r.json()).then(info => {
+        if (info.has_pin && !urlPin) {
+          pinField.classList.remove('hidden');
+        }
+      }).catch(() => {});
+
+      const stageArea = document.querySelector('.stage-area');
+      let frameW = 1280;
+      let frameH = 720;
+
+      function fitPadBox() {
+        const sr = stageArea.getBoundingClientRect();
+        const availW = Math.max(100, sr.width - 16);
+        const availH = Math.max(100, sr.height - 16);
+        const s = Math.min(availW / frameW, availH / frameH);
+        padBox.style.width = `${Math.floor(frameW * s)}px`;
+        padBox.style.height = `${Math.floor(frameH * s)}px`;
+      }
+      new ResizeObserver(fitPadBox).observe(stageArea);
+
+      function connectWS() {
+        const name = (inputName.value.trim() || '手機訪客').slice(0, 16);
+        const pin = inputPin.value.trim();
+        localStorage.setItem('ap_name', name);
+        localStorage.setItem('ap_color', selectedColor);
+
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const q = new URLSearchParams({ name, color: selectedColor, pin });
+        ws = new WebSocket(`${proto}//${location.host}/ws/client?${q.toString()}`);
+        ws.binaryType = 'blob';
+
+        ws.onopen = () => {
+          connDot.style.background = 'var(--ok)';
+          joinError.classList.add('hidden');
+        };
+
+        ws.onmessage = async (event) => {
+          if (typeof event.data !== 'string') {
+            try {
+              const bmp = await createImageBitmap(event.data);
+              if (screenCanvas.width !== bmp.width || screenCanvas.height !== bmp.height) {
+                screenCanvas.width = bmp.width;
+                screenCanvas.height = bmp.height;
+                overlayCanvas.width = bmp.width;
+                overlayCanvas.height = bmp.height;
+                frameW = bmp.width;
+                frameH = bmp.height;
+                fitPadBox();
+              }
+              screenCtx.drawImage(bmp, 0, 0);
+              bmp.close();
+            } catch (_) {}
+            return;
+          }
+
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'auth_error') {
+            joinError.textContent = msg.message || 'PIN 碼錯誤';
+            joinError.classList.remove('hidden');
+            pinField.classList.remove('hidden');
+            return;
+          }
+          if (msg.type === 'init') {
+            myUser = msg.user;
+            roomState = msg.state;
+            strokes = (msg.strokes || []).map(s => ({ ...s, localTime: performance.now() }));
+            syncLasersFromList(msg.lasers || []);
+            joinView.classList.add('hidden');
+            appView.classList.remove('hidden');
+            updateBadges();
+            renderSubbar();
+            fitPadBox();
+          } else if (msg.type === 'state') {
+            roomState = msg.state;
+            if (myUser && roomState.users) {
+              const updated = roomState.users.find(u => u.id === myUser.id);
+              if (updated) myUser = updated;
+            }
+            updateBadges();
+            renderSubbar();
+          } else if (msg.type === 'lasers') {
+            syncLasersFromList(msg.lasers || []);
+          } else if (msg.type === 'stroke_add') {
+            strokes.push({ ...msg.stroke, localTime: performance.now() });
+          } else if (msg.type === 'stroke_point') {
+            for (let i = strokes.length - 1; i >= 0; i--) {
+              if (strokes[i].id === msg.id) {
+                strokes[i].points.push({ gx: msg.gx, gy: msg.gy });
+                strokes[i].localTime = performance.now();
+                break;
+              }
+            }
+          } else if (msg.type === 'strokes_sync') {
+            strokes = (msg.strokes || []).map(s => ({ ...s, localTime: performance.now() }));
+          } else if (msg.type === 'ripple') {
+            ripples.push({ ...msg.ripple, localTime: performance.now() });
+          } else if (msg.type === 'notice') {
+            showToast(msg.message);
+          }
+        };
+
+        ws.onclose = (ev) => {
+          connDot.style.background = 'var(--err)';
+          if (ev.code === 4001) {
+            showToast('已被主持人移除連線');
+          } else if (!appView.classList.contains('hidden')) {
+            showToast('連線已中斷，請點右上角「重連」');
+          }
+        };
+      }
+
+      function syncLasersFromList(list) {
+        const now = performance.now();
+        const activeIds = new Set();
+        for (const l of list) {
+          activeIds.add(l.user_id);
+          if (myUser && l.user_id === myUser.id) continue; // Keep local smooth echo for self
+          const prev = lasers.get(l.user_id) || { trail: [] };
+          const trail = prev.trail || [];
+          trail.push({ gx: l.gx, gy: l.gy, t: now });
+          if (trail.length > 14) trail.shift();
+          lasers.set(l.user_id, { ...l, trail, localTime: now });
+        }
+        for (const uid of Array.from(lasers.keys())) {
+          if (myUser && uid === myUser.id) continue;
+          if (!activeIds.has(uid)) lasers.delete(uid);
+        }
+      }
+
+      function updateBadges() {
+        if (!myUser || !roomState) return;
+        userPill.textContent = myUser.name;
+        userPill.style.borderColor = myUser.color;
+        if (roomState.scope === 'window' && roomState.target_window) {
+          scopePill.textContent = `🔒 ${roomState.target_window.title}`;
+        } else {
+          scopePill.textContent = '🖥️ 全螢幕畫面';
+        }
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        tabLaser.classList.toggle('active', mode === 'laser');
+        tabDraw.classList.toggle('active', mode === 'draw');
+        tabTouch.classList.toggle('active', mode === 'touch');
+        touchExtra.classList.toggle('hidden', mode !== 'touch');
+        renderSubbar();
+        fitPadBox();
+      }
+
+      function renderSubbar() {
+        if (mode === 'laser') {
+          subbar.innerHTML = `
+            <span class="muted">滑動螢幕移動雷射光點（多人同步顯示）</span>
+            <span style="display:flex;align-items:center;gap:6px;">
+              <span class="dot" style="background:${selectedColor};"></span>
+              <span>${myUser ? myUser.name : ''}</span>
+            </span>
+          `;
+        } else if (mode === 'draw') {
+          subbar.innerHTML = `
+            <div style="display:flex;gap:8px;align-items:center;">
+              ${COLORS.map(c => `<button type="button" data-pc="${c}" class="swatch ${selectedColor === c ? 'active' : ''}" style="width:22px;height:22px;background:${c}"></button>`).join('')}
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btn-ink-persist" type="button" class="btn-ghost">${persistInk ? '📌 永久' : '⏱ 4秒淡出'}</button>
+              <button id="btn-ink-undo" type="button" class="btn-ghost">↩ 復原</button>
+              <button id="btn-ink-clear" type="button" class="btn-ghost">清除</button>
+            </div>
+          `;
+          subbar.querySelectorAll('[data-pc]').forEach(b => b.addEventListener('click', () => {
+            selectedColor = b.getAttribute('data-pc');
+            renderSubbar();
+          }));
+          document.getElementById('btn-ink-persist').addEventListener('click', () => {
+            persistInk = !persistInk;
+            renderSubbar();
+          });
+          document.getElementById('btn-ink-undo').addEventListener('click', () => sendJson({ type: 'stroke_undo' }));
+          document.getElementById('btn-ink-clear').addEventListener('click', () => sendJson({ type: 'stroke_clear_mine' }));
+        } else {
+          const canT = myUser && myUser.can_touch && !(roomState && roomState.freeze_touch);
+          subbar.innerHTML = `
+            <span style="color:${canT ? 'var(--ok)' : 'var(--err)'}; font-weight:600;">
+              ${canT ? '✓ 允許觸控操作' : '🚫 目前僅可用雷射筆'}
+            </span>
+            <div style="display:flex;gap:6px;">
+              <button id="btn-g-click" type="button" class="btn-ghost ${touchGesture === 'click' ? 'active' : ''}">點擊 / 拖曳</button>
+              <button id="btn-g-scroll" type="button" class="btn-ghost ${touchGesture === 'scroll' ? 'active' : ''}">滑動捲動</button>
+            </div>
+          `;
+          document.getElementById('btn-g-click').addEventListener('click', () => { touchGesture = 'click'; renderSubbar(); });
+          document.getElementById('btn-g-scroll').addEventListener('click', () => { touchGesture = 'scroll'; renderSubbar(); });
+        }
+      }
+
+      function sendJson(obj) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(obj));
+        }
+      }
+
+      function normCoords(clientX, clientY) {
+        const r = padBox.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+        const ny = Math.max(0, Math.min(1, (clientY - r.top) / Math.max(1, r.height)));
+        return { nx, ny };
+      }
+
+      function normToGlobal(nx, ny) {
+        const b = (roomState && roomState.bounds) || { x: 0, y: 0, width: 1280, height: 720 };
+        return { gx: b.x + nx * b.width, gy: b.y + ny * b.height };
+      }
+
+      function globalToCanvas(gx, gy) {
+        const b = (roomState && roomState.bounds) || { x: 0, y: 0, width: 1280, height: 720 };
+        return {
+          cx: ((gx - b.x) / Math.max(1, b.width)) * overlayCanvas.width,
+          cy: ((gy - b.y) / Math.max(1, b.height)) * overlayCanvas.height
+        };
+      }
+
+      // ---- Pointer Events ----
+      let ptrState = null;
+      let lastLaserSend = 0;
+
+      padBox.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        padBox.setPointerCapture(e.pointerId);
+        const { nx, ny } = normCoords(e.clientX, e.clientY);
+        const { gx, gy } = normToGlobal(nx, ny);
+
+        if (mode === 'laser') {
+          if (myUser && !myUser.can_laser) { showToast('雷射筆權限已被關閉'); return; }
+          ptrState = { mode: 'laser', id: e.pointerId };
+          updateLocalLaser(gx, gy, true);
+          sendJson({ type: 'laser', nx, ny, active: true });
+        } else if (mode === 'draw') {
+          if (myUser && !myUser.can_laser) { showToast('畫筆權限已被關閉'); return; }
+          const sid = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+          const stroke = {
+            id: sid,
+            user_id: myUser ? myUser.id : 'me',
+            color: selectedColor,
+            width: 4,
+            points: [{ gx, gy }],
+            persist: persistInk,
+            localTime: performance.now()
+          };
+          strokes.push(stroke);
+          ptrState = { mode: 'draw', id: e.pointerId, sid, lastNx: nx, lastNy: ny };
+          sendJson({ type: 'stroke_start', id: sid, color: selectedColor, width: 4, nx, ny, persist: persistInk });
+        } else if (mode === 'touch') {
+          ptrState = {
+            mode: 'touch',
+            id: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            lastY: e.clientY,
+            dragging: false,
+            moved: false,
+            nx,
+            ny
+          };
+        }
+      });
+
+      padBox.addEventListener('pointermove', (e) => {
+        const { nx, ny } = normCoords(e.clientX, e.clientY);
+        const { gx, gy } = normToGlobal(nx, ny);
+        const now = performance.now();
+
+        if (mode === 'laser') {
+          if (myUser && !myUser.can_laser) return;
+          const active = Boolean(ptrState && ptrState.mode === 'laser');
+          updateLocalLaser(gx, gy, active);
+          if (now - lastLaserSend > 28) {
+            lastLaserSend = now;
+            sendJson({ type: 'laser', nx, ny, active });
+          }
+        } else if (ptrState && ptrState.mode === 'draw') {
+          const s = strokes.find(st => st.id === ptrState.sid);
+          if (s) {
+            s.points.push({ gx, gy });
+            s.localTime = now;
+          }
+          if (Math.hypot(nx - ptrState.lastNx, ny - ptrState.lastNy) > 0.004) {
+            ptrState.lastNx = nx;
+            ptrState.lastNy = ny;
+            sendJson({ type: 'stroke_point', id: ptrState.sid, nx, ny });
+          }
+        } else if (ptrState && ptrState.mode === 'touch') {
+          const dist = Math.hypot(e.clientX - ptrState.startX, e.clientY - ptrState.startY);
+          if (touchGesture === 'scroll') {
+            if (Math.abs(e.clientY - ptrState.lastY) > 12) {
+              ptrState.moved = true;
+              const dy = e.clientY < ptrState.lastY ? -3 : 3;
+              ptrState.lastY = e.clientY;
+              sendJson({ type: 'scroll', nx, ny, dy });
+            }
+          } else {
+            if (!ptrState.dragging && dist > 9) {
+              ptrState.dragging = true;
+              ptrState.moved = true;
+              sendJson({ type: 'drag_start', nx: ptrState.nx, ny: ptrState.ny });
+            }
+            if (ptrState.dragging) {
+              sendJson({ type: 'drag_move', nx, ny });
+            }
+          }
+        }
+      });
+
+      function endPointer(e) {
+        if (!ptrState) return;
+        const { nx, ny } = normCoords(e.clientX, e.clientY);
+        if (ptrState.mode === 'laser') {
+          if (myUser && lasers.has(myUser.id)) lasers.get(myUser.id).active = false;
+          sendJson({ type: 'laser', nx, ny, active: false });
+        } else if (ptrState.mode === 'touch') {
+          if (ptrState.dragging) {
+            sendJson({ type: 'drag_end', nx, ny });
+          } else if (!ptrState.moved) {
+            sendJson({ type: 'tap', nx, ny });
+          }
+        }
+        ptrState = null;
+      }
+
+      padBox.addEventListener('pointerup', endPointer);
+      padBox.addEventListener('pointercancel', endPointer);
+
+      function updateLocalLaser(gx, gy, active) {
+        if (!myUser) return;
+        const now = performance.now();
+        const prev = lasers.get(myUser.id) || { trail: [] };
+        const trail = prev.trail || [];
+        trail.push({ gx, gy, t: now });
+        if (trail.length > 14) trail.shift();
+        lasers.set(myUser.id, {
+          user_id: myUser.id,
+          name: myUser.name,
+          color: myUser.color,
+          gx,
+          gy,
+          active,
+          trail,
+          localTime: now
+        });
+      }
+
+      // ---- Overlay Render Loop ----
+      function drawOverlay(now) {
+        const w = overlayCanvas.width;
+        const h = overlayCanvas.height;
+        overlayCtx.clearRect(0, 0, w, h);
+
+        // Strokes
+        const kept = [];
+        for (const s of strokes) {
+          let alpha = 1;
+          if (!s.persist) {
+            const age = now - (s.localTime || now);
+            if (age > 4500) continue;
+            if (age > 3500) alpha = 1 - (age - 3500) / 1000;
+          }
+          kept.push(s);
+          if (!s.points || s.points.length < 2) continue;
+          overlayCtx.save();
+          overlayCtx.globalAlpha = Math.max(0, Math.min(1, alpha));
+          overlayCtx.strokeStyle = s.color;
+          overlayCtx.lineWidth = (s.width || 4) * (w / 800);
+          overlayCtx.lineCap = 'round';
+          overlayCtx.lineJoin = 'round';
+          overlayCtx.beginPath();
+          const p0 = globalToCanvas(s.points[0].gx, s.points[0].gy);
+          overlayCtx.moveTo(p0.cx, p0.cy);
+          for (let i = 1; i < s.points.length; i++) {
+            const pt = globalToCanvas(s.points[i].gx, s.points[i].gy);
+            overlayCtx.lineTo(pt.cx, pt.cy);
+          }
+          overlayCtx.stroke();
+          overlayCtx.restore();
+        }
+        strokes = kept;
+
+        // Ripples
+        const keptRip = [];
+        for (const r of ripples) {
+          const age = now - (r.localTime || now);
+          if (age > 600) continue;
+          keptRip.push(r);
+          const prog = age / 600;
+          const pt = globalToCanvas(r.gx, r.gy);
+          overlayCtx.save();
+          overlayCtx.globalAlpha = 1 - prog;
+          overlayCtx.strokeStyle = r.color;
+          overlayCtx.lineWidth = 3;
+          overlayCtx.beginPath();
+          overlayCtx.arc(pt.cx, pt.cy, 8 + prog * 26, 0, Math.PI * 2);
+          overlayCtx.stroke();
+          overlayCtx.restore();
+        }
+        ripples = keptRip;
+
+        // Lasers
+        for (const [uid, l] of lasers.entries()) {
+          const age = now - (l.localTime || 0);
+          if (!l.active && age > 1800) continue;
+          const pt = globalToCanvas(l.gx, l.gy);
+          const scale = Math.max(0.8, w / 800);
+          overlayCtx.save();
+          // Trail
+          const trail = (l.trail || []).filter(t => now - t.t < 320);
+          if (trail.length > 1) {
+            for (let i = 1; i < trail.length; i++) {
+              const a = globalToCanvas(trail[i - 1].gx, trail[i - 1].gy);
+              const b = globalToCanvas(trail[i].gx, trail[i].gy);
+              overlayCtx.strokeStyle = l.color;
+              overlayCtx.globalAlpha = (i / trail.length) * 0.6;
+              overlayCtx.lineWidth = (2 + (i / trail.length) * 4) * scale;
+              overlayCtx.lineCap = 'round';
+              overlayCtx.beginPath();
+              overlayCtx.moveTo(a.cx, a.cy);
+              overlayCtx.lineTo(b.cx, b.cy);
+              overlayCtx.stroke();
+            }
+          }
+          overlayCtx.globalAlpha = 1;
+          overlayCtx.fillStyle = l.color;
+          overlayCtx.beginPath();
+          overlayCtx.arc(pt.cx, pt.cy, (l.active ? 7 : 5.5) * scale, 0, Math.PI * 2);
+          overlayCtx.fill();
+
+          overlayCtx.fillStyle = '#ffffff';
+          overlayCtx.beginPath();
+          overlayCtx.arc(pt.cx, pt.cy, 2.2 * scale, 0, Math.PI * 2);
+          overlayCtx.fill();
+
+          overlayCtx.font = `600 ${Math.round(12 * scale)}px sans-serif`;
+          const tw = overlayCtx.measureText(l.name).width;
+          const px = Math.min(w - tw - 16, Math.max(4, pt.cx + 12 * scale));
+          const py = Math.max(4, pt.cy - 12 * scale);
+          overlayCtx.fillStyle = l.color;
+          overlayCtx.fillRect(px, py, tw + 12, 20 * scale);
+          overlayCtx.fillStyle = '#ffffff';
+          overlayCtx.textBaseline = 'middle';
+          overlayCtx.fillText(l.name, px + 6, py + 10 * scale);
+          overlayCtx.restore();
+        }
+
+        requestAnimationFrame(drawOverlay);
+      }
+      requestAnimationFrame(drawOverlay);
+
+      // ---- Bind UI Controls ----
+      joinForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        connectWS();
+      });
+
+      document.getElementById('btn-reconnect').addEventListener('click', () => {
+        if (ws) try { ws.close(); } catch (_) {}
+        connectWS();
+      });
+
+      document.getElementById('btn-leave').addEventListener('click', () => {
+        if (ws) try { ws.close(); } catch (_) {}
+        appView.classList.add('hidden');
+        joinView.classList.remove('hidden');
+      });
+
+      tabLaser.addEventListener('click', () => setMode('laser'));
+      tabDraw.addEventListener('click', () => setMode('draw'));
+      tabTouch.addEventListener('click', () => setMode('touch'));
+
+      document.querySelectorAll('.vkey').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sendJson({ type: 'key', key: btn.getAttribute('data-key') });
+        });
+      });
+
+      document.getElementById('text-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('text-input');
+        const txt = inp.value.trim();
+        if (!txt) return;
+        sendJson({ type: 'text', text: txt });
+        inp.value = '';
+      });
+    })();
+  </script>
+</body>
+</html>
